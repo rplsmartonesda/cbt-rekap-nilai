@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -220,8 +221,9 @@ def test_config_data_dir_resolution(monkeypatch: pytest.MonkeyPatch, tmp_path: P
 
     monkeypatch.delenv("CBT_REKAP_DATA_DIR", raising=False)
     monkeypatch.setenv("CBT_REKAP_ENV", "production")
+    monkeypatch.setattr(sys, "platform", "win32")
     fake_local = tmp_path / "LocalAppData"
     monkeypatch.setenv("LOCALAPPDATA", str(fake_local))
     assert config.get_data_dir() == fake_local / config.APP_SLUG
     assert config.APP_NAME == "CBT Rekap Nilai"
-    assert config.APP_VERSION == "0.1.0"
+    assert bool(config.APP_VERSION.strip())

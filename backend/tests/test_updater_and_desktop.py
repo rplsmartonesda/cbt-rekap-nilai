@@ -86,15 +86,18 @@ def test_check_for_updates_unconfigured_and_offline(monkeypatch: pytest.MonkeyPa
     assert res_off["update_available"] is False
 
 
-def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
+def test_check_and_download_verify_installer_end_to_end(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
     fake_exe_bytes = b"MZ" + b"FAKE-INNO-SETUP-INSTALLER" * 2048
     valid_sha = hashlib.sha256(fake_exe_bytes).hexdigest()
     wrong_sha = "0" * 64
 
     manifest_new = {
-        "version": "0.2.0",
+        "version": "99.2.0",
         "published_at": "2026-12-15T08:00:00Z",
-        "installer_name": "Setup-CBT-Rekap-Nilai-0.2.0.exe",
+        "installer_name": "Setup-CBT-Rekap-Nilai-99.2.0.exe",
         "download_url": "",  # populated once port is known
         "sha256": valid_sha,
         "release_notes": "- Perbaikan performa export\n- Peningkatan auto-heal",
@@ -104,13 +107,13 @@ def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
     routes: dict[str, tuple[int, bytes, str]] = {}
     server, port = _start_local_http_server(routes)
     try:
-        dl_url = f"http://127.0.0.1:{port}/Setup-CBT-Rekap-Nilai-0.2.0.exe"
+        dl_url = f"http://127.0.0.1:{port}/Setup-CBT-Rekap-Nilai-99.2.0.exe"
         manifest_new["download_url"] = dl_url
         manifest_same["download_url"] = dl_url
 
         routes["/latest.json"] = (200, json.dumps(manifest_new).encode("utf-8"), "application/json")
         routes["/same.json"] = (200, json.dumps(manifest_same).encode("utf-8"), "application/json")
-        routes["/Setup-CBT-Rekap-Nilai-0.2.0.exe"] = (200, fake_exe_bytes, "application/octet-stream")
+        routes["/Setup-CBT-Rekap-Nilai-99.2.0.exe"] = (200, fake_exe_bytes, "application/octet-stream")
 
         # 1. No update when remote == current
         res_same = check_for_updates(f"http://127.0.0.1:{port}/same.json")
@@ -121,13 +124,13 @@ def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
         # 2. Update available when remote > current
         res_new = check_for_updates(f"http://127.0.0.1:{port}/latest.json")
         assert res_new["update_available"] is True
-        assert res_new["latest_version"] == "0.2.0"
+        assert res_new["latest_version"] == "99.2.0"
         assert res_new["sha256"] == valid_sha
 
         # 3. Download + SHA-256 match succeeds
         dest_dir = tmp_path / "dl"
         out_path = download_and_verify_installer(
-            dl_url, valid_sha.upper(), "Setup-CBT-Rekap-Nilai-0.2.0.exe", dest_dir=dest_dir
+            dl_url, valid_sha.upper(), "Setup-CBT-Rekap-Nilai-99.2.0.exe", dest_dir=dest_dir
         )
         assert out_path.is_file()
         assert out_path.read_bytes() == fake_exe_bytes
@@ -136,9 +139,9 @@ def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
         bad_dir = tmp_path / "dl_bad"
         with pytest.raises(ValueError, match="SHA-256"):
             download_and_verify_installer(
-                dl_url, wrong_sha, "Setup-CBT-Rekap-Nilai-0.2.0.exe", dest_dir=bad_dir
+                dl_url, wrong_sha, "Setup-CBT-Rekap-Nilai-99.2.0.exe", dest_dir=bad_dir
             )
-        assert not (bad_dir / "Setup-CBT-Rekap-Nilai-0.2.0.exe").exists()
+        assert not (bad_dir / "Setup-CBT-Rekap-Nilai-99.2.0.exe").exists()
 
         # 5. Path traversal filename rejected
         with pytest.raises(ValueError):
@@ -151,6 +154,7 @@ def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
 def test_updates_api_endpoints_via_testclient(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
     fake_exe_bytes = b"MZ-INSTALLER-PAYLOAD" * 100
     valid_sha = hashlib.sha256(fake_exe_bytes).hexdigest()
     routes: dict[str, tuple[int, bytes, str]] = {}
@@ -159,7 +163,7 @@ def test_updates_api_endpoints_via_testclient(
     try:
         dl_url = f"http://127.0.0.1:{port}/Setup-Test.exe"
         manifest = {
-            "version": "0.3.0",
+            "version": "99.3.0",
             "published_at": "2026-12-20T08:00:00Z",
             "installer_name": "Setup-Test.exe",
             "download_url": dl_url,
@@ -176,7 +180,7 @@ def test_updates_api_endpoints_via_testclient(
         r_chk = client.get("/api/system/updates/check")
         assert r_chk.status_code == 200
         assert r_chk.json()["update_available"] is True
-        assert r_chk.json()["latest_version"] == "0.3.0"
+        assert r_chk.json()["latest_version"] == "99.3.0"
 
         # Install endpoint verifies SHA-256 and does NOT launch .exe in TestClient mode
         r_inst = client.post(

@@ -67,10 +67,11 @@ def test_generate_manifest_compatible_with_updater_service(tmp_path: Path) -> No
         routes["/latest.json"] = (manifest_out.read_bytes(), "application/json")
         routes[f"/{installer_path.name}"] = (installer_bytes, "application/octet-stream")
 
-        # Verify updater_service reads latest.json cleanly
+        # Verify updater_service reads Windows-only latest.json cleanly across any host OS
         check = check_for_updates(
             f"http://127.0.0.1:{port}/latest.json",
             current_version="0.1.0",
+            platform_name="windows",
         )
         assert check["configured"] is True
         assert check["offline"] is False
