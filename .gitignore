@@ -1,0 +1,37 @@
+# Sample & local runtime data
+sample_data/
+backend/data/
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Python
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Frontend build & deps
+frontend/node_modules/
+frontend/dist/
+backend/static/
+
+# Packaging artifacts
+packaging/build/
+packaging/dist/
+packaging/Output/
+*.spec.bak
+
+# OS & editor
+.env
+.env.local
+.DS_Store
+Thumbs.db
