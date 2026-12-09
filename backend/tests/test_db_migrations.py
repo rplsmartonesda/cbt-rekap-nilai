@@ -62,6 +62,7 @@ def test_migrations_idempotent_and_tables_exist(db_conn: sqlite3.Connection) -> 
         "import_batch_files",
         "scores",
         "conversion_rules",
+        "export_logs",
     }
     assert expected.issubset(tables)
 
@@ -221,4 +222,6 @@ def test_config_data_dir_resolution(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     monkeypatch.setenv("CBT_REKAP_ENV", "production")
     fake_local = tmp_path / "LocalAppData"
     monkeypatch.setenv("LOCALAPPDATA", str(fake_local))
-    assert config.get_data_dir() == fake_local / config.APP_NAME
+    assert config.get_data_dir() == fake_local / config.APP_SLUG
+    assert config.APP_NAME == "CBT Rekap Nilai"
+    assert config.APP_VERSION == "0.1.0"

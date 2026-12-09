@@ -1,0 +1,526 @@
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Edit3, RefreshCw, Search, X } from "lucide-react";
+import Highlight from "../components/Highlight";
+import PrimaryPill from "../components/PrimaryPill";
+import LockedBanner from "../components/LockedBanner";
+import { getGradeRecap, manualEditScore } from "../lib/api";
+
+const GRADES = ["X", "XI", "XII"];
+
+export default function RecapPage({
+  activeSession,
+  overview,
+  isActive = true,
+  dataVersion = 0,
+  onRefreshAll,
+  onUnlockSession,
+  onNotify,
+}) {
+  const isLocked = Boolean(activeSession?.is_locked);
+  const [grade, setGrade] = useState("X");
+  const [viewMode, setViewMode] = useState("CONVERTED"); // CONVERTED | REAL
+  const [classFilter, setClassFilter] = useState("");
+  const [searchText, setSearchText] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
+
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  // Manual cell edit modal state
+  const [editCell, setEditCell] = useState(null); // { student, subject, cell }
+  const [editAction, setEditAction] = useState("SET_SCORE");
+  const [editValue, setEditValue] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(searchText.trim()), 200);
+    return () => clearTimeout(t);
+  }, [searchText]);
+
+  // Reset filters on session switch, reset class filter on grade switch
+  useEffect(() => {
+    setClassFilter("");
+    setSearchText("");
+    setDebouncedQ("");
+    setEditCell(null);
+  }, [activeSession?.id]);
+
+  useEffect(() => {
+    setClassFilter("");
+  }, [grade]);
+
+  const loadRecap = useCallback(async () => {
+    if (!activeSession) {
+      setData(null);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await getGradeRecap(activeSession.id, grade, {
+        view_mode: viewMode,
+        class_name: classFilter || undefined,
+        q: debouncedQ || undefined,
+      });
+      setData(res);
+    } catch (err) {
+      onNotify({ tone: "error", title: "Gagal memuat rekap nilai", message: err.message });
+    } finally {
+      setLoading(false);
+    }
+  }, [activeSession?.id, grade, viewMode, classFilter, debouncedQ, onNotify]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!isActive) return;
+    loadRecap();
+  }, [isActive, dataVersion, loadRecap]);
+
+  // Escape key & scroll lock for Manual Edit Modal
+  useEffect(() => {
+    if (!editCell) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => {
+      if (e.key === "Escape" && !savingEdit) setEditCell(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [editCell, savingEdit]);
+
+  const openEditModal = (student, subject, cell) => {
+    if (isLocked) return;
+    setEditCell({ student, subject, cell });
+    if (!cell) {
+      setEditAction("SET_SCORE");
+      setEditValue("");
+    } else if (cell.is_tu) {
+      setEditAction("SET_TU");
+      setEditValue(cell.real_value || "");
+    } else {
+      setEditAction("SET_SCORE");
+      setEditValue(cell.real_value || cell.display_value || "");
+    }
+  };
+
+  const handleSaveManual = async (e) => {
+    e.preventDefault();
+    if (!editCell || !activeSession || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      await manualEditScore(activeSession.id, {
+        student_id: editCell.student.student_id,
+        subject_id: editCell.subject.id,
+        action: editAction,
+        score_real: editAction === "SET_SCORE" ? editValue.trim() : null,
+      });
+      setEditCell(null);
+      onNotify({ tone: "success", title: "Sel nilai diperbarui secara manual" });
+      await loadRecap();
+      await onRefreshAll(activeSession.id);
+    } catch (err) {
+      onNotify({ tone: "error", title: "Gagal menyimpan edit manual", message: err.message });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  if (!activeSession) {
+    return (
+      <div className="p-8 bg-white border rounded-2xl border-school-line text-center">
+        <p className="text-base font-extrabold text-school-navy">Belum ada sesi ujian aktif.</p>
+      </div>
+    );
+  }
+
+  const gradeCounts = Object.fromEntries(
+    (overview?.grades || []).map((g) => [g.grade_level, g.student_count]),
+  );
+
+  return (
+    <div className="space-y-6 animate-view-enter">
+      {/* Header & Grade Segmented Tabs */}
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
+            Tabel <Highlight>Rekap</Highlight> Nilai
+          </h1>
+          <p className="mt-2 text-sm text-school-muted">
+            {isLocked
+              ? "Mode Arsip Read-Only: Anda tetap dapat memfilter, mencari siswa, dan melihat perbandingan Nilai Real & Konversi."
+              : "Klik sel mana pun untuk edit manual. Arahkan kursor ke angka untuk melihat Nilai Real & status sumbernya."}
+          </p>
+        </div>
+
+        {/* Grade Pill Tabs */}
+        <div className="inline-flex p-1 bg-white border rounded-full border-school-line self-start">
+          {GRADES.map((g) => {
+            const active = grade === g;
+            return (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGrade(g)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-colors ${
+                  active
+                    ? "bg-school-navy text-white"
+                    : "text-school-muted hover:text-school-navy hover:bg-school-paper"
+                }`}
+              >
+                <span>KELAS {g}</span>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold tabular-nums ${
+                    active ? "bg-school-yellow text-school-navy" : "bg-school-paper text-school-muted"
+                  }`}
+                >
+                  {gradeCounts[g] ?? 0}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Read-Only Banner when locked */}
+      <LockedBanner
+        session={activeSession}
+        onUnlock={onUnlockSession}
+        detail="Edit manual sel nilai dinonaktifkan selama sesi terkunci. Filter kelas, pencarian, dan toggle Real/Konversi tetap aktif penuh."
+      />
+
+      {/* Toolbar: View Mode Toggle + Class Filter + Search */}
+      <section className="p-3.5 bg-white border rounded-2xl border-school-line flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* View Mode Segmented Pill */}
+          <div className="inline-flex p-1 rounded-full bg-school-paper border border-school-line">
+            {[
+              ["CONVERTED", "Nilai Konversi"],
+              ["REAL", "Nilai Real"],
+            ].map(([mode, lbl]) => {
+              const active = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setViewMode(mode)}
+                  className={`px-3.5 py-1.5 text-xs font-extrabold rounded-full transition-colors ${
+                    active ? "bg-school-navy text-school-yellow" : "text-school-muted hover:text-school-navy"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Class Filter */}
+          <select
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            className="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-full border border-school-line bg-white text-school-navy focus:outline-none focus:border-school-yellow"
+          >
+            <option value="">Semua Kelas ({data?.classes?.length || 0})</option>
+            {(data?.classes || []).map((cls) => (
+              <option key={cls} value={cls}>
+                {cls}
+              </option>
+            ))}
+          </select>
+
+          {/* Search */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-school-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Cari nama / kode peserta..."
+              className="w-56 sm:w-64 pl-9 pr-8 py-2 text-xs sm:text-sm font-semibold rounded-full border border-school-line bg-white text-school-navy placeholder:text-school-muted/70 focus:outline-none focus:border-school-yellow"
+            />
+            {searchText && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian"
+                onClick={() => {
+                  setSearchText("");
+                  setDebouncedQ("");
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-school-muted hover:text-school-navy hover:bg-school-paper"
+              >
+                <X className="w-3.5 h-3.5" strokeWidth={2.5} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs font-bold text-school-muted tabular-nums">
+          <span>
+            Menampilkan <strong className="text-school-navy">{data?.filtered_students ?? 0}</strong> /{" "}
+            {data?.total_students ?? 0} siswa
+          </span>
+          <button
+            type="button"
+            onClick={loadRecap}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-school-line bg-school-paper text-school-navy hover:border-school-navy/40"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Muat Ulang</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-school-muted px-1">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-extrabold text-[11px]">
+            TU
+          </span>
+          Tidak Ujian (ada di CBT, nilai kosong)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="font-mono text-school-muted/60">—</span>
+          Kosong (bukan mapel / beda jurusan)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-school-yellow ring-1 ring-school-navy" />
+          Edit Manual
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-sky-500" />
+          Bypass Master Import
+        </span>
+      </div>
+
+      {/* Data-Dense Sticky Matrix Table */}
+      <section className="bg-white border rounded-2xl border-school-line overflow-hidden shadow-[0_12px_32px_-24px_rgba(11,27,51,0.35)]">
+        {!data || data.rows.length === 0 ? (
+          <div className="p-10 text-center text-sm text-school-muted">
+            {loading
+              ? "Memuat data rekap..."
+              : `Belum ada data siswa yang cocok pada KELAS ${grade}.`}
+          </div>
+        ) : (
+          <div className="overflow-auto max-h-[65vh] recap-scroll">
+            <table className="w-max min-w-full border-collapse text-xs sm:text-[13px]">
+              <thead className="sticky top-0 z-20">
+                <tr className="bg-school-navy text-white">
+                  <th className="sticky left-0 z-30 bg-school-navy w-12 min-w-[3rem] px-2.5 py-3 text-center font-extrabold border-r border-white/10">
+                    No
+                  </th>
+                  <th className="sticky left-12 z-30 bg-school-navy w-28 min-w-[7rem] px-3 py-3 text-left font-extrabold border-r border-white/10">
+                    Kode Peserta
+                  </th>
+                  <th className="sticky left-[10rem] z-30 bg-school-navy w-56 min-w-[14rem] max-w-[14rem] px-3 py-3 text-left font-extrabold border-r border-white/15 shadow-[4px_0_12px_-6px_rgba(0,0,0,0.4)]">
+                    Nama Lengkap
+                  </th>
+                  <th className="px-3 py-3 text-left font-extrabold border-r border-white/10 min-w-[10.5rem]">
+                    Kelas
+                  </th>
+                  {data.subjects.map((sb) => (
+                    <th
+                      key={sb.id}
+                      title={`${sb.display_name} · Mode: ${sb.effective_rule.mode} (${sb.effective_rule.scope})`}
+                      className="px-3 py-2.5 text-center font-extrabold border-r border-white/10 min-w-[6.5rem] max-w-[9rem]"
+                    >
+                      <div className="leading-tight truncate">{sb.display_name}</div>
+                      <div className="mt-0.5 text-[10px] font-mono font-bold text-school-yellow/90">
+                        {sb.effective_rule.mode === "REAL"
+                          ? "REAL"
+                          : `${sb.effective_rule.mode} ${sb.effective_rule.min_target}-${sb.effective_rule.max_target}`}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-school-line">
+                {data.rows.map((row) => (
+                  <tr key={row.student_id} className="group hover:bg-school-yellow-tint/35">
+                    <td className="sticky left-0 z-10 bg-white group-hover:bg-[#FFFBE6] w-12 min-w-[3rem] px-2.5 py-2 text-center font-mono text-school-muted tabular-nums border-r border-school-line">
+                      {row.no}
+                    </td>
+                    <td className="sticky left-12 z-10 bg-white group-hover:bg-[#FFFBE6] w-28 min-w-[7rem] px-3 py-2 font-mono font-bold text-school-navy tabular-nums border-r border-school-line">
+                      {row.participant_code}
+                    </td>
+                    <td className="sticky left-[10rem] z-10 bg-white group-hover:bg-[#FFFBE6] w-56 min-w-[14rem] max-w-[14rem] px-3 py-2 font-bold text-school-navy truncate border-r border-school-line shadow-[4px_0_10px_-8px_rgba(11,27,51,0.3)]">
+                      {row.full_name}
+                    </td>
+                    <td className="px-3 py-2 text-school-muted whitespace-nowrap border-r border-school-line">
+                      {row.class_label_raw}
+                    </td>
+
+                    {data.subjects.map((sb) => {
+                      const cell = row.cells[String(sb.id)];
+                      const tooltip = !cell
+                        ? `${sb.display_name}: Kosong (tidak mengikuti / klik untuk isi manual)`
+                        : `${sb.display_name} · Tampil: ${cell.display_value} | Real: ${
+                            cell.real_value ?? "TU"
+                          } | Sumber: ${cell.source_type}${cell.is_bypassed ? " (Bypass Konversi)" : ""}`;
+
+                      return (
+                        <td
+                          key={sb.id}
+                          title={tooltip}
+                          onClick={() => !isLocked && openEditModal(row, sb, cell)}
+                          className={`px-2 py-1.5 text-center border-r border-school-line/70 transition-colors relative ${
+                            isLocked
+                              ? "cursor-default"
+                              : "cursor-pointer hover:bg-school-yellow/25"
+                          }`}
+                        >
+                          {!cell ? (
+                            <span className="text-school-muted/35 select-none">—</span>
+                          ) : cell.is_tu ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-extrabold text-[11px]">
+                              TU
+                              {cell.source_type === "MANUAL" && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-school-navy" />
+                              )}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 font-mono font-bold text-school-navy tabular-nums">
+                              <span>{cell.display_value}</span>
+                              {cell.source_type === "MANUAL" && (
+                                <span
+                                  aria-label="Edit manual"
+                                  className="w-1.5 h-1.5 rounded-full bg-school-yellow ring-1 ring-school-navy"
+                                />
+                              )}
+                              {cell.is_bypassed && (
+                                <span
+                                  aria-label="Bypass Master"
+                                  className="w-1.5 h-1.5 rounded-full bg-sky-500"
+                                />
+                              )}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Manual Edit Modal (rendered via portal into document.body) */}
+      {editCell &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+            <button
+              type="button"
+              aria-label="Tutup"
+              onClick={() => !savingEdit && setEditCell(null)}
+              className="fixed inset-0 bg-school-navy/70 backdrop-blur-[3px] animate-backdrop-in cursor-default"
+            />
+            <div className="relative w-full max-w-md my-auto animate-dialog-in">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -top-2.5 -right-2.5 w-32 h-24 rounded-[26px] bg-school-yellow"
+              />
+              <div className="relative bg-white rounded-[24px] overflow-hidden shadow-[0_28px_60px_-20px_rgba(11,27,51,0.55)] border border-school-line/40">
+                <div className="px-6 py-5 bg-school-navy text-white flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.08em] text-school-yellow flex items-center gap-1.5">
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit Manual Nilai
+                    </p>
+                    <h3 className="mt-1 text-lg font-extrabold leading-tight">
+                      {editCell.student.full_name}
+                    </h3>
+                    <p className="text-xs text-white/75 font-mono">
+                      {editCell.student.participant_code} · {editCell.subject.display_name}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditCell(null)}
+                    className="p-1.5 rounded-full text-white/70 hover:text-white hover:bg-white/10"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveManual} className="p-6 space-y-4">
+                  {editCell.cell && (
+                    <p className="text-xs font-semibold text-school-muted bg-school-paper px-3.5 py-2.5 rounded-xl border border-school-line">
+                      Nilai saat ini:{" "}
+                      <strong className="text-school-navy font-mono">
+                        {editCell.cell.real_value ?? "TU"}
+                      </strong>{" "}
+                      (Sumber: <span className="font-mono">{editCell.cell.source_type}</span>)
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      ["SET_SCORE", "Set Nilai"],
+                      ["SET_TU", "Set TU"],
+                      ["CLEAR", "Kosongkan"],
+                    ].map(([act, lbl]) => (
+                      <button
+                        key={act}
+                        type="button"
+                        onClick={() => setEditAction(act)}
+                        className={`py-2 px-3 text-xs font-extrabold rounded-xl border-2 transition-colors ${
+                          editAction === act
+                            ? "bg-school-navy text-school-yellow border-school-navy"
+                            : "bg-white text-school-navy border-school-line hover:border-school-navy/40"
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+
+                  {editAction === "SET_SCORE" && (
+                    <div>
+                      <label className="block text-xs font-extrabold uppercase tracking-[0.06em] text-school-muted mb-1">
+                        Nilai Real (Angka Desimal Diperbolehkan)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        autoFocus
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        placeholder="Contoh: 82.5"
+                        className="w-full px-4 py-2.5 font-mono text-base font-bold rounded-xl border-2 border-school-yellow bg-white text-school-navy focus:outline-none"
+                      />
+                      <p className="mt-1 text-[11px] text-school-muted">
+                        Nilai disimpan sebagai Nilai Real bersumber <code className="font-mono">MANUAL</code> (terlindungi dari timpa otomatis saat upload `.xls` berikutnya).
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditCell(null)}
+                      disabled={savingEdit}
+                      className="px-5 py-2.5 text-xs font-extrabold rounded-full border-2 border-school-line text-school-navy hover:border-school-navy/40"
+                    >
+                      Batal
+                    </button>
+                    <PrimaryPill
+                      type="submit"
+                      loading={savingEdit}
+                      disabled={savingEdit || (editAction === "SET_SCORE" && !editValue.trim())}
+                    >
+                      Simpan Perubahan
+                    </PrimaryPill>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}

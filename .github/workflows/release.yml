@@ -1,0 +1,282 @@
+name: Build & Release Desktop (Windows + macOS)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versi rilis tanpa prefix v (mis. 0.1.0)"
+        required: true
+        type: string
+      release_notes:
+        description: "Catatan rilis singkat (opsional)"
+        required: false
+        default: "Rilis aplikasi desktop CBT Rekap Nilai (Windows & macOS)."
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Resolve release version & tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}".Trim().TrimStart("v", "V")
+            $tag = "v$ver"
+          } else {
+            $tag = "${{ github.ref_name }}"
+            $ver = $tag.TrimStart("v", "V")
+          }
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Building Windows tag=$tag version=$ver repo=${{ github.repository }}"
+
+      - name: Install backend dependencies
+        shell: pwsh
+        run: |
+          python -m venv backend/.venv
+          ./backend/.venv/Scripts/pip.exe install --upgrade pip
+          ./backend/.venv/Scripts/pip.exe install -r backend/requirements-dev.txt
+
+      - name: Install frontend dependencies & build offline bundle
+        shell: pwsh
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Inject build-time version & GitHub repository metadata
+        shell: pwsh
+        run: |
+          $metaContent = @"
+          APP_VERSION = "${{ steps.meta.outputs.version }}"
+          DEFAULT_GITHUB_REPO = "${{ github.repository }}"
+          "@
+          Set-Content -Path "backend/app/_build_meta.py" -Value $metaContent -Encoding UTF8
+
+      - name: Run pytest quality gate (CI mode without sample_data)
+        shell: pwsh
+        working-directory: backend
+        run: |
+          ./.venv/Scripts/pytest.exe -v
+
+      - name: Ensure app_icon.ico exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "packaging/app_icon.ico")) {
+            ./backend/.venv/Scripts/python.exe packaging/make_icon.py
+          }
+
+      - name: Build PyInstaller --onedir bundle
+        shell: pwsh
+        run: |
+          ./backend/.venv/Scripts/pyinstaller.exe --noconfirm --clean --distpath dist --workpath packaging/build packaging/cbt_rekap_nilai.spec
+
+      - name: Verify frozen Windows executable (--verify-frozen)
+        shell: pwsh
+        run: |
+          $verifyDir = Join-Path $env:TEMP "cbt_verify_win_$([guid]::NewGuid().ToString('N'))"
+          New-Item -ItemType Directory -Force -Path $verifyDir | Out-Null
+          $env:CBT_REKAP_DATA_DIR = $verifyDir
+          $proc = Start-Process -FilePath "$PWD\dist\CBTRekapNilai\CBTRekapNilai.exe" -ArgumentList "--verify-frozen" -PassThru -Wait
+          if ($proc.ExitCode -ne 0) {
+            throw "Windows --verify-frozen gagal dengan exit code $($proc.ExitCode)"
+          }
+          if (-not (Test-Path (Join-Path $verifyDir "cbt_rekap_nilai.db"))) {
+            throw "Database SQLite tidak terbentuk saat --verify-frozen"
+          }
+          Write-Host "Windows --verify-frozen LULUS (exit code 0)."
+
+      - name: Create Portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Compress-Archive -Path "dist/CBTRekapNilai" -DestinationPath "release/CBT-Rekap-Nilai-${{ steps.meta.outputs.version }}-portable.zip" -CompressionLevel Optimal
+
+      - name: Ensure Inno Setup (ISCC) is available & compile Installer .exe
+        shell: pwsh
+        run: |
+          $iscc = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+          $isccPath = if ($iscc) { $iscc.Source } else { "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $isccPath)) {
+            choco install innosetup -y --no-progress
+            $isccPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $isccPath `
+            "/DMyAppVersion=${{ steps.meta.outputs.version }}" `
+            "/DDistDir=$PWD\dist\CBTRekapNilai" `
+            "/DOutputDir=$PWD\release" `
+            "packaging/installer.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            release/Setup-CBT-Rekap-Nilai-${{ steps.meta.outputs.version }}.exe
+            release/CBT-Rekap-Nilai-${{ steps.meta.outputs.version }}-portable.zip
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Resolve release version & tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RAW_VER="${{ inputs.version }}"
+            VER="${RAW_VER#v}"
+            VER="${VER#V}"
+            TAG="v${VER}"
+          else
+            TAG="${{ github.ref_name }}"
+            VER="${TAG#v}"
+            VER="${VER#V}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Building macOS tag=${TAG} version=${VER} repo=${{ github.repository }}"
+
+      - name: Install backend dependencies
+        shell: bash
+        run: |
+          python3 -m venv backend/.venv
+          ./backend/.venv/bin/pip install --upgrade pip
+          ./backend/.venv/bin/pip install -r backend/requirements-dev.txt
+
+      - name: Install frontend dependencies & build offline bundle
+        shell: bash
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Inject build-time version & GitHub repository metadata
+        shell: bash
+        run: |
+          cat <<EOF > backend/app/_build_meta.py
+          APP_VERSION = "${{ steps.meta.outputs.version }}"
+          DEFAULT_GITHUB_REPO = "${{ github.repository }}"
+          EOF
+
+      - name: Run pytest quality gate (CI mode without sample_data)
+        shell: bash
+        working-directory: backend
+        run: |
+          ./.venv/bin/pytest -v
+
+      - name: Generate macOS app_icon.icns & build verified DMG
+        shell: bash
+        run: |
+          chmod +x packaging/make_icns.sh packaging/build_macos_dmg.sh
+          ./packaging/make_icns.sh
+          ./packaging/build_macos_dmg.sh "${{ steps.meta.outputs.version }}"
+
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
+            release/CBT-Rekap-Nilai-${{ steps.meta.outputs.version }}-macos-arm64.dmg
+          if-no-files-found: error
+
+  publish-release:
+    runs-on: ubuntu-latest
+    needs: [build-windows, build-macos]
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Download Windows & macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Generate multi-platform latest.json manifest
+        shell: bash
+        env:
+          RELEASE_VER: ${{ needs.build-windows.outputs.version }}
+          RELEASE_TAG: ${{ needs.build-windows.outputs.tag }}
+          INPUT_NOTES: ${{ inputs.release_notes }}
+        run: |
+          WIN_EXE="release/Setup-CBT-Rekap-Nilai-${RELEASE_VER}.exe"
+          MAC_DMG="release/CBT-Rekap-Nilai-${RELEASE_VER}-macos-arm64.dmg"
+          WIN_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/Setup-CBT-Rekap-Nilai-${RELEASE_VER}.exe"
+          MAC_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/CBT-Rekap-Nilai-${RELEASE_VER}-macos-arm64.dmg"
+          NOTES="${INPUT_NOTES}"
+          if [[ -z "${NOTES}" ]]; then
+            NOTES="Rilis ${RELEASE_TAG} CBT Rekap Nilai untuk Windows & macOS."
+          fi
+          python3 packaging/generate_manifest.py \
+            --installer "${WIN_EXE}" \
+            --version "${RELEASE_VER}" \
+            --download-url "${WIN_URL}" \
+            --macos-installer "${MAC_DMG}" \
+            --macos-download-url "${MAC_URL}" \
+            --release-notes "${NOTES}" \
+            --output "release/latest.json"
+
+      - name: Publish GitHub Release (Windows + macOS)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build-windows.outputs.tag }}
+          name: CBT Rekap Nilai ${{ needs.build-windows.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            release/Setup-CBT-Rekap-Nilai-${{ needs.build-windows.outputs.version }}.exe
+            release/CBT-Rekap-Nilai-${{ needs.build-windows.outputs.version }}-portable.zip
+            release/CBT-Rekap-Nilai-${{ needs.build-windows.outputs.version }}-macos-arm64.dmg
+            release/latest.json

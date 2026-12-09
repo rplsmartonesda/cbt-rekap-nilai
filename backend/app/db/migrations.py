@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.db.connection import open_db
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 3
 
 MIGRATION_V1_SQL = """
 -- 1. Sesi / Event Ujian (mis. "PAS Ganjil 26/27")
@@ -166,6 +166,38 @@ MIGRATIONS: list[tuple[int, str]] = [
 ]
 
 
+def _apply_migration_v2(conn: sqlite3.Connection) -> None:
+    """Non-destructively add `is_locked` and `locked_at` to `exam_sessions` (idempotent)."""
+    existing_cols = {
+        str(row[1])
+        for row in conn.execute("PRAGMA table_info(exam_sessions);").fetchall()
+    }
+    if "is_locked" not in existing_cols:
+        conn.execute(
+            "ALTER TABLE exam_sessions "
+            "ADD COLUMN is_locked INTEGER NOT NULL DEFAULT 0 CHECK (is_locked IN (0, 1));"
+        )
+    if "locked_at" not in existing_cols:
+        conn.execute("ALTER TABLE exam_sessions ADD COLUMN locked_at TEXT;")
+
+
+MIGRATION_V3_SQL = """
+-- 9. Riwayat Export Excel (.xlsx) permanen per sesi
+CREATE TABLE IF NOT EXISTS export_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  INTEGER NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+    export_mode TEXT NOT NULL CHECK (export_mode IN ('CONVERTED', 'REAL', 'BOTH')),
+    filename    TEXT NOT NULL,
+    saved_path  TEXT,
+    sheet_names TEXT NOT NULL,
+    bytes_size  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_export_logs_session
+    ON export_logs(session_id, created_at DESC, id DESC);
+"""
+
+
 def get_schema_version(conn: sqlite3.Connection) -> int:
     """Return the current SQLite PRAGMA user_version."""
     row = conn.execute("PRAGMA user_version;").fetchone()
@@ -182,6 +214,21 @@ def run_migrations(conn: sqlite3.Connection) -> int:
             conn.execute(f"PRAGMA user_version = {version};")
             conn.commit()
             current = version
+
+    if current < 2:
+        _apply_migration_v2(conn)
+        conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA user_version = 2;")
+        conn.commit()
+        current = 2
+
+    if current < 3:
+        conn.executescript(MIGRATION_V3_SQL)
+        conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA user_version = 3;")
+        conn.commit()
+        current = 3
+
     return current
 
 

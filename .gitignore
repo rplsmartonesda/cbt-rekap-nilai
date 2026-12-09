@@ -24,10 +24,17 @@ frontend/node_modules/
 frontend/dist/
 backend/static/
 
+# Build-time generated metadata
+backend/app/_build_meta.py
+
 # Packaging artifacts
+dist/
+release/
 packaging/build/
 packaging/dist/
 packaging/Output/
+packaging/release/
+packaging/app_icon.icns
 *.spec.bak
 
 # OS & editor
