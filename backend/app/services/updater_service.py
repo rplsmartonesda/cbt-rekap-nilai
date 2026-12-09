@@ -109,6 +109,8 @@ def check_for_updates(
             "configured": False,
             "offline": False,
             "update_available": False,
+            "status": "unconfigured",
+            "http_status": None,
             "platform": plat,
             "install_mode": default_mode,
             "current_version": current_version,
@@ -132,11 +134,53 @@ def check_for_updates(
     try:
         with _open_url(req, timeout=timeout) as resp:
             raw_bytes = resp.read(256 * 1024)  # cap manifest at 256 KiB
+    except urllib.error.HTTPError as exc:
+        code = int(exc.code)
+        if code == 404:
+            return {
+                "configured": True,
+                "offline": False,
+                "update_available": False,
+                "status": "no_release",
+                "http_status": 404,
+                "platform": plat,
+                "install_mode": default_mode,
+                "current_version": current_version,
+                "latest_version": None,
+                "published_at": None,
+                "installer_name": None,
+                "download_url": None,
+                "sha256": None,
+                "release_notes": None,
+                "message": (
+                    "Terhubung ke server, tetapi belum ada rilis publik (latest.json) "
+                    "yang terbit di GitHub Releases (HTTP 404)."
+                ),
+            }
+        return {
+            "configured": True,
+            "offline": False,
+            "update_available": False,
+            "status": "http_error",
+            "http_status": code,
+            "platform": plat,
+            "install_mode": default_mode,
+            "current_version": current_version,
+            "latest_version": None,
+            "published_at": None,
+            "installer_name": None,
+            "download_url": None,
+            "sha256": None,
+            "release_notes": None,
+            "message": f"Server rilis merespons galat HTTP {code}. Silakan coba lagi beberapa saat.",
+        }
     except (urllib.error.URLError, TimeoutError, OSError):
         return {
             "configured": True,
             "offline": True,
             "update_available": False,
+            "status": "offline",
+            "http_status": None,
             "platform": plat,
             "install_mode": default_mode,
             "current_version": current_version,
@@ -146,19 +190,23 @@ def check_for_updates(
             "download_url": None,
             "sha256": None,
             "release_notes": None,
-            "message": "Mode offline atau server rilis tidak terjangkau.",
+            "message": "Mode offline atau jaringan tidak dapat menjangkau server rilis.",
         }
 
     try:
         manifest = json.loads(raw_bytes.decode("utf-8"))
+        if not isinstance(manifest, dict):
+            raise ValueError("Struktur manifest harus berupa objek JSON.")
         remote_version = str(manifest["version"]).strip()
         remote_tuple = parse_semver(remote_version)
         current_tuple = parse_semver(current_version)
-    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, ValueError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, ValueError, TypeError):
         return {
             "configured": True,
             "offline": False,
             "update_available": False,
+            "status": "invalid_manifest",
+            "http_status": None,
             "platform": plat,
             "install_mode": default_mode,
             "current_version": current_version,
@@ -168,7 +216,7 @@ def check_for_updates(
             "download_url": None,
             "sha256": None,
             "release_notes": None,
-            "message": f"Manifest pembaruan tidak valid: {exc}",
+            "message": "File manifest pembaruan (latest.json) tidak valid.",
         }
 
     platforms_map = manifest.get("platforms") if isinstance(manifest.get("platforms"), dict) else {}
@@ -197,17 +245,22 @@ def check_for_updates(
     update_available = is_newer and has_asset
 
     if update_available:
+        status = "update_available"
         message = f"Versi baru v{clean_remote} tersedia."
     elif is_newer and not has_asset:
+        status = "platform_unavailable"
         label = "macOS" if plat == "macos" else plat
         message = f"Rilis v{clean_remote} belum menyediakan paket untuk platform {label}."
     else:
+        status = "up_to_date"
         message = "Aplikasi sudah menggunakan versi terbaru."
 
     return {
         "configured": True,
         "offline": False,
         "update_available": update_available,
+        "status": status,
+        "http_status": 200,
         "platform": plat,
         "install_mode": install_mode,
         "current_version": current_version,

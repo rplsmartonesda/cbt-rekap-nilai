@@ -73,6 +73,8 @@ def test_check_for_updates_unconfigured_and_offline(monkeypatch: pytest.MonkeyPa
     assert res_unconf["configured"] is False
     assert res_unconf["offline"] is False
     assert res_unconf["update_available"] is False
+    assert res_unconf["status"] == "unconfigured"
+    assert res_unconf["http_status"] is None
     assert res_unconf["current_version"] == config.APP_VERSION
 
     # Simulate offline / DNS / timeout gracefully
@@ -84,12 +86,72 @@ def test_check_for_updates_unconfigured_and_offline(monkeypatch: pytest.MonkeyPa
     assert res_off["configured"] is True
     assert res_off["offline"] is True
     assert res_off["update_available"] is False
+    assert res_off["status"] == "offline"
+    assert res_off["http_status"] is None
 
 
-def test_check_and_download_verify_installer_end_to_end(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(sys, "platform", "win32")
+def test_check_for_updates_distinguishes_404_500_invalid_json_and_offline() -> None:
+    import socket
+
+    routes: dict[str, tuple[int, bytes, str]] = {
+        "/missing.json": (404, b"Not Found", "text/plain"),
+        "/error500.json": (500, b"Internal Server Error", "text/plain"),
+        "/broken.json": (200, b"{not valid json!!!", "application/json"),
+        "/not_obj.json": (200, b"[1, 2, 3]", "application/json"),
+    }
+    server, port = _start_local_http_server(routes)
+    try:
+        # 1. HTTP 404 -> no_release, NOT offline
+        r404 = check_for_updates(f"http://127.0.0.1:{port}/missing.json", platform_name="windows")
+        assert r404["configured"] is True
+        assert r404["offline"] is False
+        assert r404["update_available"] is False
+        assert r404["status"] == "no_release"
+        assert r404["http_status"] == 404
+        assert "404" in r404["message"]
+
+        # 2. HTTP 500 -> http_error, NOT offline
+        r500 = check_for_updates(f"http://127.0.0.1:{port}/error500.json", platform_name="windows")
+        assert r500["configured"] is True
+        assert r500["offline"] is False
+        assert r500["update_available"] is False
+        assert r500["status"] == "http_error"
+        assert r500["http_status"] == 500
+        assert "500" in r500["message"]
+
+        # 3. Corrupted / non-object JSON -> invalid_manifest, NOT offline
+        r_bad = check_for_updates(f"http://127.0.0.1:{port}/broken.json", platform_name="windows")
+        assert r_bad["configured"] is True
+        assert r_bad["offline"] is False
+        assert r_bad["update_available"] is False
+        assert r_bad["status"] == "invalid_manifest"
+        assert r_bad["http_status"] is None
+
+        r_arr = check_for_updates(f"http://127.0.0.1:{port}/not_obj.json", platform_name="windows")
+        assert r_arr["status"] == "invalid_manifest"
+        assert r_arr["offline"] is False
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    # 4. Closed / unreachable port -> truly offline
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        closed_port = s.getsockname()[1]
+
+    r_off = check_for_updates(
+        f"http://127.0.0.1:{closed_port}/latest.json",
+        timeout=1.5,
+        platform_name="windows",
+    )
+    assert r_off["configured"] is True
+    assert r_off["offline"] is True
+    assert r_off["update_available"] is False
+    assert r_off["status"] == "offline"
+    assert r_off["http_status"] is None
+
+
+def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
     fake_exe_bytes = b"MZ" + b"FAKE-INNO-SETUP-INSTALLER" * 2048
     valid_sha = hashlib.sha256(fake_exe_bytes).hexdigest()
     wrong_sha = "0" * 64
@@ -116,13 +178,19 @@ def test_check_and_download_verify_installer_end_to_end(
         routes["/Setup-CBT-Rekap-Nilai-99.2.0.exe"] = (200, fake_exe_bytes, "application/octet-stream")
 
         # 1. No update when remote == current
-        res_same = check_for_updates(f"http://127.0.0.1:{port}/same.json")
+        res_same = check_for_updates(
+            f"http://127.0.0.1:{port}/same.json",
+            platform_name="windows",
+        )
         assert res_same["configured"] is True
         assert res_same["offline"] is False
         assert res_same["update_available"] is False
 
         # 2. Update available when remote > current
-        res_new = check_for_updates(f"http://127.0.0.1:{port}/latest.json")
+        res_new = check_for_updates(
+            f"http://127.0.0.1:{port}/latest.json",
+            platform_name="windows",
+        )
         assert res_new["update_available"] is True
         assert res_new["latest_version"] == "99.2.0"
         assert res_new["sha256"] == valid_sha
@@ -154,7 +222,8 @@ def test_check_and_download_verify_installer_end_to_end(
 def test_updates_api_endpoints_via_testclient(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(sys, "platform", "win32")
+    # Patch only internal platform detection (never global sys.platform, which breaks macOS ssl.py)
+    monkeypatch.setattr(updater_service, "detect_platform", lambda platform_override=None: "windows")
     fake_exe_bytes = b"MZ-INSTALLER-PAYLOAD" * 100
     valid_sha = hashlib.sha256(fake_exe_bytes).hexdigest()
     routes: dict[str, tuple[int, bytes, str]] = {}

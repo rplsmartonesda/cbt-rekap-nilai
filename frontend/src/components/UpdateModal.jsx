@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  AlertTriangle,
   CheckCircle2,
-  CloudOff,
   Download,
+  Info,
+  PackageSearch,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  WifiOff,
   X,
 } from "lucide-react";
 import PrimaryPill from "./PrimaryPill";
@@ -47,6 +50,19 @@ export default function UpdateModal({
   const isOffline = Boolean(updateInfo?.offline);
   const isConfigured = updateInfo?.configured !== false;
   const isMacDmg = updateInfo?.install_mode === "macos_dmg";
+  const status =
+    updateInfo?.status ||
+    (isAvailable
+      ? "update_available"
+      : isOffline
+        ? "offline"
+        : isConfigured
+          ? "up_to_date"
+          : "unconfigured");
+
+  const isNoRelease = status === "no_release";
+  const isPlatformUnavailable = status === "platform_unavailable";
+  const isErrorStatus = status === "http_error" || status === "invalid_manifest";
 
   const handleInstall = async () => {
     if (!updateInfo?.download_url || !updateInfo?.sha256 || !updateInfo?.installer_name) {
@@ -166,27 +182,47 @@ export default function UpdateModal({
             {/* Status Callout */}
             <div
               className={`flex items-start gap-2.5 p-3.5 rounded-2xl border text-xs sm:text-sm font-semibold ${
-                isAvailable
+                isAvailable || isNoRelease || isPlatformUnavailable
                   ? "bg-school-yellow-tint border-school-yellow text-school-navy"
-                  : isOffline
-                    ? "bg-school-paper border-school-line text-school-muted"
-                    : "bg-emerald-50 border-emerald-200 text-emerald-950"
+                  : isErrorStatus
+                    ? "bg-rose-50 border-rose-200 text-rose-950"
+                    : status === "offline"
+                      ? "bg-school-paper border-school-line text-school-muted"
+                      : "bg-emerald-50 border-emerald-200 text-emerald-950"
               }`}
             >
-              {isOffline ? (
-                <CloudOff className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={2.5} />
+              {status === "offline" ? (
+                <WifiOff className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={2.5} />
+              ) : isNoRelease ? (
+                <PackageSearch className="w-4 h-4 mt-0.5 shrink-0 text-school-navy" strokeWidth={2.5} />
+              ) : isPlatformUnavailable ? (
+                <Info className="w-4 h-4 mt-0.5 shrink-0 text-school-navy" strokeWidth={2.5} />
+              ) : isErrorStatus ? (
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-rose-700" strokeWidth={2.5} />
               ) : isAvailable ? (
                 <Sparkles className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={2.5} />
               ) : (
                 <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700" strokeWidth={2.5} />
               )}
-              <div className="space-y-1">
-                <p className="font-extrabold">
-                  {updateInfo?.message ||
-                    (isConfigured
-                      ? "Aplikasi sudah menggunakan versi terbaru."
-                      : "Mode offline penuh (sumber pembaruan belum dikonfigurasi).")}
-                </p>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-extrabold">
+                    {updateInfo?.message ||
+                      (isConfigured
+                        ? "Aplikasi sudah menggunakan versi terbaru."
+                        : "Mode offline penuh (sumber pembaruan belum dikonfigurasi).")}
+                  </p>
+                  {isErrorStatus && updateInfo?.http_status && (
+                    <span className="px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 font-mono text-[10px] font-extrabold text-rose-800">
+                      HTTP {updateInfo.http_status}
+                    </span>
+                  )}
+                </div>
+                {isNoRelease && (
+                  <p className="text-xs font-medium text-school-navy/85">
+                    Perangkat Anda terhubung ke internet, namun belum ada rilis publik yang diterbitkan di GitHub Releases. Fitur auto-update akan aktif otomatis begitu rilis pertama tersedia.
+                  </p>
+                )}
                 <p className="text-xs font-medium opacity-85">
                   {isAvailable && isMacDmg ? (
                     <>

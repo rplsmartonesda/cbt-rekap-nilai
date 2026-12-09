@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
-  Database,
   FolderKanban,
   Lock,
   PauseCircle,
@@ -10,6 +9,7 @@ import {
   Settings2,
   Sparkles,
   Unlock,
+  WifiOff,
 } from "lucide-react";
 
 /**
@@ -226,13 +226,15 @@ export default function BrandHeader({
             )}
           </div>
 
-          <span
-            title="Database SQLite Lokal (100% Offline)"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold select-none"
-          >
-            <Database className="w-3.5 h-3.5" strokeWidth={2.5} />
-            <span>Offline</span>
-          </span>
+          {updateInfo?.offline === true && (
+            <span
+              title="Mode offline — database SQLite lokal tetap aktif 100%"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-school-paper border border-school-line text-school-muted text-xs font-extrabold select-none"
+            >
+              <WifiOff className="w-3.5 h-3.5" strokeWidth={2.5} />
+              <span>Offline</span>
+            </span>
+          )}
 
           {updateInfo?.update_available ? (
             <button
