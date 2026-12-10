@@ -72,7 +72,8 @@ export default function App() {
   const notify = useCallback((nextToast) => {
     clearTimeout(toastTimer.current);
     setToast(nextToast);
-    toastTimer.current = setTimeout(() => setToast(null), 5000);
+    const durationMs = Math.min(14000, Math.max(6000, 5000 + (nextToast.message?.length || 0) * 45));
+    toastTimer.current = setTimeout(() => setToast(null), durationMs);
   }, []);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);

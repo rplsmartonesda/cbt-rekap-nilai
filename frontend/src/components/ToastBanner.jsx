@@ -29,7 +29,7 @@ export default function ToastBanner({ toast, onDismiss }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 right-3 md:bottom-5 md:right-5 z-50 w-[min(26rem,calc(100vw-1.5rem))] animate-dialog-in"
+      className="fixed bottom-20 right-3 md:bottom-24 md:right-6 z-50 w-[min(30rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-7rem)] overflow-y-auto animate-dialog-in"
     >
       <div
         className={`flex items-start gap-3 px-4 py-3.5 border-2 rounded-2xl shadow-[0_18px_36px_-16px_rgba(11,27,51,0.35)] ${styles}`}

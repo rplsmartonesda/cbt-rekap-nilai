@@ -39,9 +39,10 @@ def _parse_iso_ts(raw: str | None) -> datetime | None:
 
 
 def _get_latest_data_change_at(conn: sqlite3.Connection, session_id: int) -> str | None:
-    """Return latest UTC timestamp among import batches, score edits, and conversion rule edits."""
+    """Return latest timestamp among session structure, imports, scores, and conversion rules."""
     candidates: list[tuple[datetime, str]] = []
     queries = [
+        "SELECT updated_at FROM exam_sessions WHERE id = ?",
         "SELECT MAX(created_at) FROM import_batches WHERE session_id = ?",
         "SELECT MAX(updated_at) FROM scores WHERE session_id = ?",
         "SELECT MAX(updated_at) FROM conversion_rules WHERE session_id = ?",

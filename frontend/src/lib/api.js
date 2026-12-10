@@ -141,6 +141,12 @@ export const listSubjects = (sessionId, gradeLevel = null) => {
   return requestJson(`/api/sessions/${sessionId}/subjects${qs}`);
 };
 
+export const createSubject = (sessionId, gradeLevel, displayName) =>
+  requestJson(`/api/sessions/${sessionId}/subjects`, {
+    method: "POST",
+    body: JSON.stringify({ grade_level: gradeLevel, display_name: displayName }),
+  });
+
 export const renameSubject = (sessionId, subjectId, displayName) =>
   requestJson(`/api/sessions/${sessionId}/subjects/${subjectId}`, {
     method: "PATCH",
@@ -235,6 +241,12 @@ export const getConversions = (sessionId) =>
 
 export const saveConversionRule = (sessionId, payload) =>
   requestJson(`/api/sessions/${sessionId}/conversions`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+
+export const saveGradeRulesBulk = (sessionId, payload) =>
+  requestJson(`/api/sessions/${sessionId}/conversions/grades/bulk`, {
     method: "PUT",
     body: JSON.stringify(payload),
   });

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -218,6 +219,7 @@ def upsert_conversion_rule(
     max_real_override: Decimal | str | int | None = None,
     decimal_places: int = 0,
     zero_as_tu: bool = False,
+    _manage_transaction: bool = True,
 ) -> ConversionRule:
     """Create or update a conversion rule for GLOBAL, GRADE, or SUBJECT scope."""
     dec_min_target = parse_decimal_value(min_target)
@@ -254,7 +256,7 @@ def upsert_conversion_rule(
     s_max_r = decimal_to_clean_str(dec_max_real) if dec_max_real is not None else None
     z_flag = 1 if zero_as_tu else 0
 
-    with transaction(conn):
+    with transaction(conn) if _manage_transaction else nullcontext(conn):
         if scope == "GLOBAL":
             existing = conn.execute(
                 "SELECT id FROM conversion_rules WHERE session_id = ? AND scope = 'GLOBAL'",
@@ -311,6 +313,67 @@ def upsert_conversion_rule(
 
     row = conn.execute("SELECT * FROM conversion_rules WHERE id = ?", (rule_id,)).fetchone()
     return _row_to_rule(row)
+
+
+def upsert_grade_rules_bulk(
+    conn: sqlite3.Connection,
+    session_id: int,
+    *,
+    mode: ConversionMode,
+    targets: dict[str, tuple[str | None, str | None]],
+    zero_as_tu_by_grade: dict[str, bool] | None = None,
+    min_real_override: str | None = None,
+    max_real_override: str | None = None,
+    decimal_places: int = 0,
+    zero_as_tu: bool = False,
+) -> list[ConversionRule]:
+    """Save one shared mode with independent bounds for X, XI, XII atomically."""
+    if set(targets) != set(VALID_GRADES):
+        raise ValueError("Aturan semua kelas harus memuat KELAS X, XI, dan XII tepat satu kali.")
+    if zero_as_tu_by_grade and not set(zero_as_tu_by_grade).issubset(VALID_GRADES):
+        raise ValueError("Pengaturan TU hanya boleh untuk KELAS X, XI, dan XII.")
+
+    real_min = parse_decimal_value(min_real_override)
+    real_max = parse_decimal_value(max_real_override)
+    parsed_targets = {}
+    for grade in VALID_GRADES:
+        target_min, target_max = targets[grade]
+        parsed_min = parse_decimal_value(target_min)
+        parsed_max = parse_decimal_value(target_max)
+        validate_rule_params(
+            scope="GRADE",
+            grade_level=grade,
+            subject_id=None,
+            mode=mode,
+            min_target=parsed_min,
+            max_target=parsed_max,
+            min_real_override=real_min,
+            max_real_override=real_max,
+            decimal_places=decimal_places,
+        )
+        parsed_targets[grade] = (parsed_min, parsed_max)
+
+    saved = []
+    with transaction(conn):
+        for grade in VALID_GRADES:
+            target_min, target_max = parsed_targets[grade]
+            saved.append(
+                upsert_conversion_rule(
+                    conn,
+                    session_id,
+                    scope="GRADE",
+                    grade_level=grade,
+                    mode=mode,
+                    min_target=target_min,
+                    max_target=target_max,
+                    min_real_override=real_min,
+                    max_real_override=real_max,
+                    decimal_places=decimal_places,
+                    zero_as_tu=(zero_as_tu_by_grade or {}).get(grade, zero_as_tu),
+                    _manage_transaction=False,
+                )
+            )
+    return saved
 
 
 def delete_conversion_rule(conn: sqlite3.Connection, session_id: int, rule_id: int) -> bool:

@@ -38,6 +38,7 @@ export default function UploadMergePage({
   const isLocked = Boolean(activeSession?.is_locked);
   const fileInputRef = useRef(null);
   const dragCounterRef = useRef(0);
+  const repreviewRequestRef = useRef(0);
   const lastSyncedDataVersionRef = useRef(dataVersion);
   const [isDragging, setIsDragging] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -120,6 +121,7 @@ export default function UploadMergePage({
       return;
     }
 
+    repreviewRequestRef.current += 1;
     setLoadingPreview(true);
     setCommitResult(null);
     setOverridesMap({});
@@ -136,6 +138,7 @@ export default function UploadMergePage({
 
   const triggerRepreview = async (nextOverridesMap, nextOptions) => {
     if (!preview?.preview_token) return;
+    const requestId = ++repreviewRequestRef.current;
     setLoadingPreview(true);
     try {
       const data = await repreviewCbtStaged(activeSession.id, {
@@ -143,11 +146,13 @@ export default function UploadMergePage({
         overrides: buildOverridesList(nextOverridesMap),
         ...nextOptions,
       });
-      setPreview(data);
+      if (requestId === repreviewRequestRef.current) setPreview(data);
     } catch (err) {
-      onNotify({ tone: "error", title: "Gagal memperbarui preview", message: err.message });
+      if (requestId === repreviewRequestRef.current) {
+        onNotify({ tone: "error", title: "Gagal memperbarui preview", message: err.message });
+      }
     } finally {
-      setLoadingPreview(false);
+      if (requestId === repreviewRequestRef.current) setLoadingPreview(false);
     }
   };
 
@@ -180,7 +185,7 @@ export default function UploadMergePage({
       nextOv = {
         grade_level: prevGrade,
         target_subject_id: null,
-        new_subject_name: fileItem.detected_subject || fileItem.mapped_subject_name || "MAPEL BARU",
+        new_subject_name: fileItem.mapped_subject_name || fileItem.detected_subject || "MAPEL BARU",
       };
     } else {
       nextOv = {
@@ -194,8 +199,26 @@ export default function UploadMergePage({
     triggerRepreview(nextMap, options);
   };
 
+  const handleNewSubjectNameChange = (fileItem, value) => {
+    const idx = fileItem.input_index;
+    repreviewRequestRef.current += 1;
+    setLoadingPreview(true);
+    setOverridesMap((current) => ({
+      ...current,
+      [idx]: {
+        grade_level: current[idx]?.grade_level || fileItem.grade_level,
+        target_subject_id: null,
+        new_subject_name: value,
+      },
+    }));
+  };
+
+  const hasInvalidSubjectName = Object.values(overridesMap).some(
+    (override) => override.new_subject_name !== null && !override.new_subject_name?.trim(),
+  );
+
   const handleCommit = async () => {
-    if (isLocked || !preview?.preview_token || !preview.can_commit || committing) return;
+    if (isLocked || !preview?.preview_token || !preview.can_commit || committing || loadingPreview || hasInvalidSubjectName) return;
     setCommitting(true);
     try {
       const res = await commitCbtUpload(activeSession.id, {
@@ -209,7 +232,7 @@ export default function UploadMergePage({
       onNotify({
         tone: "success",
         title: "Merge nilai berhasil disimpan!",
-        message: `${res.total_files} file di-merge (${res.total_new_scored} nilai baru, ${res.total_updated_followup} susulan, ${res.total_preserved} dipertahankan). Snapshot Undo otomatis dibuat.`,
+        message: `${res.total_files} file · ${res.total_new_scored} nilai baru · ${res.total_updated_score} nilai diperbarui · ${res.total_updated_followup} susulan. Snapshot Undo tersimpan.`,
       });
       await onRefreshAll(activeSession.id);
     } catch (err) {
@@ -441,7 +464,7 @@ export default function UploadMergePage({
                 <span>Verifikasi Deteksi File &amp; Mapping Mapel</span>
               </h3>
               <span className="text-xs font-semibold text-school-muted">
-                Ubah dropdown jika mapel ingin dipetakan ke kolom tertentu
+                Pilih kolom yang ada atau tulis nama kolom baru
               </span>
             </div>
 
@@ -451,7 +474,11 @@ export default function UploadMergePage({
                 const gradeSubjects =
                   (f.grade_level && preview.subjects_by_grade?.[f.grade_level]) || [];
                 const badge = MATCH_SOURCE_LABEL[f.subject_match_source] || MATCH_SOURCE_LABEL.unresolved;
-                const selectVal = f.mapped_subject_id ? String(f.mapped_subject_id) : "__NEW__";
+                const selectVal = overridesMap[f.input_index]?.new_subject_name != null
+                  ? "__NEW__"
+                  : gradeSubjects.some((subject) => subject.id === f.mapped_subject_id)
+                    ? String(f.mapped_subject_id)
+                    : "__NEW__";
                 const isOpen = expandedFile === f.input_index;
                 const hasNotes =
                   f.warnings?.length > 0 ||
@@ -519,7 +546,7 @@ export default function UploadMergePage({
                           className="w-full px-3 py-2 min-h-[42px] text-xs font-bold rounded-xl border-2 border-school-line bg-white text-school-navy focus:outline-none focus:border-school-yellow"
                         >
                           <option value="__NEW__">
-                            + Buat Kolom Baru: {f.detected_subject || "MAPEL BARU"}
+                            + Tulis nama kolom baru
                           </option>
                           {gradeSubjects.map((sb) => (
                             <option key={sb.id} value={String(sb.id)}>
@@ -527,6 +554,18 @@ export default function UploadMergePage({
                             </option>
                           ))}
                         </select>
+                        {selectVal === "__NEW__" && (
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={overridesMap[f.input_index]?.new_subject_name ?? f.mapped_subject_name ?? f.detected_subject ?? ""}
+                            onChange={(e) => handleNewSubjectNameChange(f, e.target.value)}
+                            onBlur={() => triggerRepreview(overridesMap, options)}
+                            aria-label={`Nama kolom baru untuk ${f.filename}`}
+                            placeholder="Tulis nama kolom"
+                            className="mt-2 w-full rounded-xl border border-school-line px-3 py-2 text-xs font-semibold text-school-navy focus:border-school-yellow focus:outline-none"
+                          />
+                        )}
                       </div>
                     </div>
 
@@ -646,7 +685,11 @@ export default function UploadMergePage({
                     const gradeSubjects =
                       (f.grade_level && preview.subjects_by_grade?.[f.grade_level]) || [];
                     const badge = MATCH_SOURCE_LABEL[f.subject_match_source] || MATCH_SOURCE_LABEL.unresolved;
-                    const selectVal = f.mapped_subject_id ? String(f.mapped_subject_id) : "__NEW__";
+                    const selectVal = overridesMap[f.input_index]?.new_subject_name != null
+                      ? "__NEW__"
+                      : gradeSubjects.some((subject) => subject.id === f.mapped_subject_id)
+                        ? String(f.mapped_subject_id)
+                        : "__NEW__";
                     const isOpen = expandedFile === f.input_index;
                     const hasNotes =
                       f.warnings?.length > 0 ||
@@ -709,7 +752,7 @@ export default function UploadMergePage({
                               className="w-full px-2.5 py-1.5 text-xs font-bold rounded-lg border-2 border-school-line bg-white text-school-navy focus:outline-none focus:border-school-yellow"
                             >
                               <option value="__NEW__">
-                                + Buat Kolom Baru: {f.detected_subject || "MAPEL BARU"}
+                                + Tulis nama kolom baru
                               </option>
                               {gradeSubjects.map((sb) => (
                                 <option key={sb.id} value={String(sb.id)}>
@@ -717,6 +760,18 @@ export default function UploadMergePage({
                                 </option>
                               ))}
                             </select>
+                            {selectVal === "__NEW__" && (
+                              <input
+                                type="text"
+                                maxLength={100}
+                                value={overridesMap[f.input_index]?.new_subject_name ?? f.mapped_subject_name ?? f.detected_subject ?? ""}
+                                onChange={(e) => handleNewSubjectNameChange(f, e.target.value)}
+                                onBlur={() => triggerRepreview(overridesMap, options)}
+                                aria-label={`Nama kolom baru untuk ${f.filename}`}
+                                placeholder="Tulis nama kolom"
+                                className="mt-2 w-full rounded-lg border border-school-line px-2.5 py-1.5 text-xs font-semibold text-school-navy focus:border-school-yellow focus:outline-none"
+                              />
+                            )}
                           </td>
 
                           <td className="px-3 py-3 text-right font-mono text-xs font-bold tabular-nums">
@@ -895,7 +950,7 @@ export default function UploadMergePage({
             <PrimaryPill
               type="button"
               loading={committing}
-              disabled={isLocked || !preview.can_commit || committing || loadingPreview}
+              disabled={isLocked || !preview.can_commit || committing || loadingPreview || hasInvalidSubjectName}
               onClick={handleCommit}
               className="w-full sm:w-auto justify-center min-h-[44px] shrink-0"
             >

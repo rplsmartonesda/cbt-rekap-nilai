@@ -16,6 +16,7 @@ from app.services.conversion import (
     resolve_effective_rule,
     round_half_up,
     upsert_conversion_rule,
+    upsert_grade_rules_bulk,
 )
 
 
@@ -237,6 +238,39 @@ def test_three_layer_rule_hierarchy_and_validation(db_conn: sqlite3.Connection) 
             db_conn, session_id, scope="GLOBAL", mode="LINEAR",
             min_target=80, max_target=90, min_real_override=80, max_real_override=20
         )
+
+
+def test_bulk_grade_mode_with_independent_bounds_and_atomic_validation(db_conn: sqlite3.Connection) -> None:
+    session_id, subjects = _create_session_and_subjects(db_conn)
+    upsert_conversion_rule(db_conn, session_id, scope="GLOBAL", mode="REAL")
+    subject_override = upsert_conversion_rule(
+        db_conn, session_id, scope="SUBJECT", subject_id=subjects["X:INDONESIA"],
+        mode="CLAMP", min_target=75, max_target=95,
+    )
+    saved = upsert_grade_rules_bulk(
+        db_conn, session_id, mode="LINEAR",
+        targets={"X": ("80", "90"), "XI": ("84", "90"), "XII": ("86", "92")},
+        zero_as_tu_by_grade={"XII": False},
+        decimal_places=1, zero_as_tu=True,
+    )
+    assert [rule.grade_level for rule in saved] == ["X", "XI", "XII"]
+    assert [rule.min_target for rule in saved] == [Decimal("80"), Decimal("84"), Decimal("86")]
+    assert all(rule.mode == "LINEAR" for rule in saved)
+    assert [rule.zero_as_tu for rule in saved] == [True, True, False]
+    assert resolve_effective_rule(db_conn, session_id, "X", subjects["X:INDONESIA"]).id == subject_override.id
+    assert resolve_effective_rule(db_conn, session_id, "X", subjects["X:MATEMATIKA"]).id == saved[0].id
+    assert resolve_effective_rule(db_conn, session_id, "XI", subjects["XI:PKK"]).id == saved[1].id
+
+    with pytest.raises(ValueError, match="min_target"):
+        upsert_grade_rules_bulk(
+            db_conn, session_id, mode="CLAMP",
+            targets={"X": ("81", "91"), "XI": ("99", "90"), "XII": ("87", "93")},
+        )
+    unchanged = db_conn.execute(
+        "SELECT min_target FROM conversion_rules WHERE session_id = ? AND scope = 'GRADE' AND grade_level = 'X'",
+        (session_id,),
+    ).fetchone()
+    assert unchanged["min_target"] == "80"
 
 
 def test_preview_subject_conversion_returns_stats_and_samples(db_conn: sqlite3.Connection) -> None:

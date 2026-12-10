@@ -4,6 +4,7 @@ import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
 import ConfirmModal from "../components/ConfirmModal";
 import LockedBanner from "../components/LockedBanner";
+import BulkGradeConversion from "../components/BulkGradeConversion";
 import {
   deleteConversionRule,
   getConversions,
@@ -48,6 +49,7 @@ export default function ConversionPage({
   const isLocked = Boolean(activeSession?.is_locked);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [editorView, setEditorView] = useState("bulk");
 
   // Scope selection: GLOBAL | GRADE | SUBJECT
   const [scope, setScope] = useState("GLOBAL");
@@ -177,7 +179,7 @@ export default function ConversionPage({
 
   // Live debounced simulator preview against current draft form (only when tab is active)
   useEffect(() => {
-    if (!isActive || !activeSession || !simSubjectId) {
+    if (!isActive || editorView !== "advanced" || !activeSession || !simSubjectId) {
       if (!simSubjectId) setSimResult(null);
       return;
     }
@@ -215,7 +217,7 @@ export default function ConversionPage({
     }, 240);
 
     return () => clearTimeout(timer);
-  }, [isActive, activeSession, simSubjectId, form]);
+  }, [isActive, editorView, activeSession, simSubjectId, form]);
 
   const handleSaveRule = async (e) => {
     e.preventDefault();
@@ -295,7 +297,8 @@ export default function ConversionPage({
           </h1>
         )}
         <p className="mt-1.5 max-w-[68ch] text-xs sm:text-sm leading-relaxed text-school-muted">
-          Konversi bersifat <strong>non-destruktif</strong> — nilai real di database tidak pernah berubah. Hierarki prioritas: <strong>Override Per Mapel</strong> &gt; <strong>Per Tingkat (X/XI/XII)</strong> &gt; <strong>Global</strong>.
+          Nilai asli tetap tersimpan. Rekap dan Excel menampilkan hasil sesuai aturan yang Anda pilih.
+          Aturan khusus mapel didahulukan dari aturan kelas.
         </p>
       </section>
 
@@ -305,6 +308,46 @@ export default function ConversionPage({
         detail="Penyimpanan dan penghapusan aturan konversi dinonaktifkan karena sesi terkunci. Anda tetap dapat melihat aturan aktif dan mencoba Live Preview Simulator."
       />
 
+      <nav aria-label="Cara mengatur konversi" className="grid gap-2 rounded-2xl border border-school-line bg-white p-2 sm:grid-cols-2">
+        <button
+          type="button"
+          aria-current={editorView === "bulk" ? "page" : undefined}
+          onClick={() => setEditorView("bulk")}
+          className={`rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-school-yellow ${editorView === "bulk" ? "bg-school-navy text-white" : "text-school-navy hover:bg-school-paper"}`}
+        >
+          <span className="block text-sm font-extrabold">Semua kelas sekaligus</span>
+          <span className={`mt-0.5 block text-xs ${editorView === "bulk" ? "text-white/70" : "text-school-muted"}`}>Satu mode, batas nilai per kelas</span>
+        </button>
+        <button
+          type="button"
+          aria-current={editorView === "advanced" ? "page" : undefined}
+          onClick={() => setEditorView("advanced")}
+          className={`rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-school-yellow ${editorView === "advanced" ? "bg-school-navy text-white" : "text-school-navy hover:bg-school-paper"}`}
+        >
+          <span className="block text-sm font-extrabold">Aturan khusus &amp; simulasi</span>
+          <span className={`mt-0.5 block text-xs ${editorView === "advanced" ? "text-white/70" : "text-school-muted"}`}>Atur satu kelas atau mapel</span>
+        </button>
+      </nav>
+
+      <div className={editorView === "bulk" ? "" : "hidden"}>
+        {data ? (
+          <BulkGradeConversion
+            activeSession={activeSession}
+            rules={rules}
+            isLocked={isLocked}
+            onSaved={async () => {
+              await loadConversions();
+              await onRefreshAll(activeSession.id);
+            }}
+            onNotify={onNotify}
+          />
+        ) : (
+          <div className="rounded-2xl border border-school-line bg-white p-6 text-sm text-school-muted">
+            {loading ? "Memuat aturan konversi..." : "Aturan konversi belum tersedia."}
+          </div>
+        )}
+      </div>
+      <div className={editorView === "advanced" ? "" : "hidden"}>
       <div className="grid gap-6 lg:grid-cols-12 items-start">
         {/* Left: Rule Editor */}
         <section className="lg:col-span-6 p-5 sm:p-6 bg-white border rounded-2xl border-school-line space-y-5">
@@ -742,6 +785,7 @@ export default function ConversionPage({
             </>
           )}
         </section>
+      </div>
       </div>
 
       <ConfirmModal

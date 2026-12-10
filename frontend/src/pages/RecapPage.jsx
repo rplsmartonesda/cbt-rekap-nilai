@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Edit3, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, Edit3, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import PrimaryPill from "../components/PrimaryPill";
 import LockedBanner from "../components/LockedBanner";
-import { getGradeRecap, manualEditScore } from "../lib/api";
+import { createSubject, getGradeRecap, manualEditScore } from "../lib/api";
 import { isDarkHexColor } from "../lib/colors";
 
 const GRADES = ["X", "XI", "XII"];
@@ -35,6 +35,9 @@ export default function RecapPage({
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [showNewSubject, setShowNewSubject] = useState(false);
+  const [newSubjectName, setNewSubjectName] = useState("");
+  const [savingSubject, setSavingSubject] = useState(false);
 
   // Manual cell edit modal state
   const [editCell, setEditCell] = useState(null); // { student, subject, cell }
@@ -53,11 +56,34 @@ export default function RecapPage({
     setSearchText("");
     setDebouncedQ("");
     setEditCell(null);
+    setShowNewSubject(false);
+    setNewSubjectName("");
   }, [activeSession?.id]);
 
   useEffect(() => {
     setClassFilter("");
+    setShowNewSubject(false);
+    setNewSubjectName("");
   }, [grade]);
+
+  const handleCreateSubject = async (event) => {
+    event.preventDefault();
+    const name = newSubjectName.trim();
+    if (!name || savingSubject || isLocked || !activeSession) return;
+    setSavingSubject(true);
+    try {
+      await createSubject(activeSession.id, grade, name);
+      setShowNewSubject(false);
+      setNewSubjectName("");
+      onNotify({ tone: "success", title: `Kolom ${name} ditambahkan ke KELAS ${grade}` });
+      await loadRecap();
+      await onRefreshAll(activeSession.id);
+    } catch (err) {
+      onNotify({ tone: "error", title: "Gagal menambah kolom", message: err.message });
+    } finally {
+      setSavingSubject(false);
+    }
+  };
 
   const loadRecap = useCallback(async () => {
     if (!activeSession) {
@@ -201,6 +227,39 @@ export default function RecapPage({
         onUnlock={onUnlockSession}
         detail="Edit manual sel nilai dinonaktifkan selama sesi terkunci. Filter kelas, pencarian, dan toggle Real/Konversi tetap aktif penuh."
       />
+
+      {!isLocked && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowNewSubject((open) => !open)}
+            className="inline-flex items-center gap-2 rounded-full border border-school-line bg-white px-4 py-2 text-sm font-extrabold text-school-navy hover:border-school-yellow"
+          >
+            <Plus className="h-4 w-4" /> Tambah Kolom KELAS {grade}
+          </button>
+          {showNewSubject && (
+            <form onSubmit={handleCreateSubject} className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              <input
+                autoFocus
+                type="text"
+                maxLength={100}
+                value={newSubjectName}
+                onChange={(event) => setNewSubjectName(event.target.value)}
+                placeholder="Nama mapel baru"
+                aria-label="Nama kolom baru"
+                className="min-w-0 flex-1 rounded-xl border border-school-line bg-white px-3 py-2 text-sm text-school-navy focus:border-school-yellow focus:outline-none sm:w-56"
+              />
+              <button
+                type="submit"
+                disabled={!newSubjectName.trim() || savingSubject}
+                className="rounded-xl bg-school-navy px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50"
+              >
+                {savingSubject ? "Menyimpan..." : "Tambah"}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
 
       {/* Toolbar: View Mode Toggle + Quick Jump + Class Filter + Search */}
       <section className="p-3.5 bg-white border rounded-2xl border-school-line flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

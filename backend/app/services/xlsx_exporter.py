@@ -14,6 +14,7 @@ from typing import Literal
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.views import Selection
 
 from app.services.conversion import (
     ScoreInput,
@@ -46,6 +47,17 @@ _BORDER_HEADER = Border(
 _ALIGN_CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 _ALIGN_LEFT = Alignment(horizontal="left", vertical="center")
 _ALIGN_RIGHT = Alignment(horizontal="right", vertical="center")
+
+
+def _set_export_freeze_panes(ws: openpyxl.worksheet.worksheet.Worksheet, has_subjects: bool) -> None:
+    """Freeze identity columns and headers with valid active cells in every pane."""
+    first_scroll_col = "E" if has_subjects else "C"
+    ws.freeze_panes = f"{first_scroll_col}3"
+    ws.sheet_view.selection = [
+        Selection(pane="topRight", activeCell=f"{first_scroll_col}1", sqref=f"{first_scroll_col}1"),
+        Selection(pane="bottomLeft", activeCell="A3", sqref="A3"),
+        Selection(pane="bottomRight", activeCell=f"{first_scroll_col}3", sqref=f"{first_scroll_col}3"),
+    ]
 
 
 @dataclass(slots=True)
@@ -125,7 +137,7 @@ def _write_grade_sheet(
     ws.row_dimensions[2].height = 30.6
 
     # Freeze panes safely
-    ws.freeze_panes = "E3" if subj_count > 0 else "C3"
+    _set_export_freeze_panes(ws, subj_count > 0)
 
     # Track column widths
     max_code_len = len("Kode Peserta")
@@ -274,7 +286,7 @@ def _write_school_style_sheet(
     ws.row_dimensions[1].height = template.row_dimensions[1].height
     ws.row_dimensions[2].height = template.row_dimensions[2].height
     ws.sheet_format.defaultRowHeight = template.sheet_format.defaultRowHeight
-    ws.freeze_panes = "E3" if count else "C3"
+    _set_export_freeze_panes(ws, count > 0)
 
     for seq_no, stu in enumerate(students, start=1):
         row = seq_no + 2

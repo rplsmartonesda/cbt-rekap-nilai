@@ -93,6 +93,11 @@ class SubjectRenameRequest(BaseModel):
     display_name: str = Field(..., min_length=1, max_length=100)
 
 
+class SubjectCreateRequest(BaseModel):
+    grade_level: GradeLevel
+    display_name: str = Field(..., min_length=1, max_length=100)
+
+
 class SubjectReorderRequest(BaseModel):
     grade_level: GradeLevel
     subject_ids: list[int] = Field(..., min_length=1)
@@ -159,6 +164,22 @@ class ConversionRuleUpsertRequest(BaseModel):
     mode: ConversionModeInput
     min_target: str | None = None
     max_target: str | None = None
+    min_real_override: str | None = None
+    max_real_override: str | None = None
+    decimal_places: int = Field(default=0, ge=0, le=2)
+    zero_as_tu: bool = False
+
+
+class GradeConversionTargetInput(BaseModel):
+    grade_level: GradeLevel
+    min_target: str | None = None
+    max_target: str | None = None
+    zero_as_tu: bool | None = None
+
+
+class BulkGradeConversionRequest(BaseModel):
+    mode: ConversionModeInput
+    targets: list[GradeConversionTargetInput]
     min_real_override: str | None = None
     max_real_override: str | None = None
     decimal_places: int = Field(default=0, ge=0, le=2)

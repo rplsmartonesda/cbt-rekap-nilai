@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.deps import ensure_session_exists, ensure_session_unlocked, get_db
 from app.schemas.api import (
+    BulkGradeConversionRequest,
     ConversionPreviewRequest,
     ConversionRuleOut,
     ConversionRuleUpsertRequest,
@@ -20,6 +21,7 @@ from app.services.conversion import (
     preview_subject_conversion,
     resolve_effective_rule,
     upsert_conversion_rule,
+    upsert_grade_rules_bulk,
 )
 from app.services.normalization import decimal_to_clean_str, parse_decimal_value
 
@@ -115,6 +117,30 @@ def save_conversion_rule(
         zero_as_tu=body.zero_as_tu,
     )
     return _rule_to_out(rule)
+
+
+@router.put("/grades/bulk", response_model=list[ConversionRuleOut])
+def save_grade_rules_bulk(
+    session_id: int,
+    body: BulkGradeConversionRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> list[ConversionRuleOut]:
+    ensure_session_unlocked(conn, session_id)
+    targets = {item.grade_level: (item.min_target, item.max_target) for item in body.targets}
+    if len(targets) != len(body.targets):
+        raise ValueError("Setiap kelas hanya boleh muncul sekali.")
+    rules = upsert_grade_rules_bulk(
+        conn,
+        session_id,
+        mode=body.mode,
+        targets=targets,
+        zero_as_tu_by_grade={item.grade_level: item.zero_as_tu for item in body.targets if item.zero_as_tu is not None},
+        min_real_override=body.min_real_override,
+        max_real_override=body.max_real_override,
+        decimal_places=body.decimal_places,
+        zero_as_tu=body.zero_as_tu,
+    )
+    return [_rule_to_out(rule) for rule in rules]
 
 
 @router.delete("/{rule_id}")

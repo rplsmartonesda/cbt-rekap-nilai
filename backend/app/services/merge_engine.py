@@ -20,6 +20,7 @@ from app.services.normalization import (
     normalize_whitespace,
 )
 from app.services.snapshot_service import create_snapshot
+from app.services.religion_subjects import is_religion_subject
 from app.services.xls_parser import ParsedCbtFile, ParsedCbtStudentRow
 
 SubjectMatchSource = Literal[
@@ -363,13 +364,23 @@ class _SessionWorkspace:
         if alias_subj_id is not None and alias_subj_id in self.subjects_by_id:
             return self.subjects_by_id[alias_subj_id], "saved_alias", False, None
 
-        # 3. Exact canonical_key match
+        # 3. Islam and Kristen use the same AGAMA column within each grade.
+        if is_religion_subject(raw_norm):
+            shared = self.subjects_by_key.get((grade_level, "AGAMA"))
+            if shared is not None:
+                self._save_alias(grade_level, raw_norm, shared.id, persist=persist)
+                return shared, "exact" if raw_norm == "AGAMA" else "default_alias", False, None
+            shared = self._create_subject(grade_level, "AGAMA", "AGAMA", persist=persist, now=now)
+            self._save_alias(grade_level, raw_norm, shared.id, persist=persist)
+            return shared, "new_subject", True, None
+
+        # 4. Exact canonical_key match
         exact = self.subjects_by_key.get((grade_level, raw_norm))
         if exact is not None:
             self._save_alias(grade_level, raw_norm, exact.id, persist=persist)
             return exact, "exact", False, None
 
-        # 4. Default alias dictionary match against existing subjects
+        # 5. Default alias dictionary match against existing subjects
         default_target = DEFAULT_SUBJECT_ALIASES.get(raw_norm)
         if default_target is not None:
             aliased = self.subjects_by_key.get((grade_level, default_target))
@@ -377,7 +388,7 @@ class _SessionWorkspace:
                 self._save_alias(grade_level, raw_norm, aliased.id, persist=persist)
                 return aliased, "default_alias", False, None
 
-        # 5. Create new subject at end of grade's column order
+        # 6. Create new subject at end of grade's column order
         new_subj = self._create_subject(grade_level, raw_norm, raw_clean, persist=persist, now=now)
         self._save_alias(grade_level, raw_norm, new_subj.id, persist=persist)
         return new_subj, "new_subject", True, None

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import openpyxl
 
-from app.services.conversion import upsert_conversion_rule
+from app.services.conversion import upsert_conversion_rule, upsert_grade_rules_bulk
 from app.services.merge_engine import commit_merge
 from app.services.normalization import normalize_name
 from app.services.xls_parser import ParsedCbtFile, ParsedCbtStudentRow, parse_cbt_xls
@@ -95,9 +95,10 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
     )
     commit_merge(db_conn, session_id, [f_x_indo, f_x_pplg, f_xii_indo])
 
-    # Add Grade X LINEAR 80..90 (decimal_places=0 -> integer int in Excel)
-    upsert_conversion_rule(
-        db_conn, session_id, scope="GRADE", grade_level="X", mode="LINEAR", min_target=80, max_target=90
+    # Shared mode with grade-specific targets must reach converted Excel sheets.
+    upsert_grade_rules_bulk(
+        db_conn, session_id, mode="LINEAR",
+        targets={"X": ("80", "90"), "XI": ("84", "90"), "XII": ("86", "92")},
     )
 
     # 1. Mode CONVERTED (3 sheets)
@@ -109,6 +110,12 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
     merges_x = {str(rng) for rng in ws_x.merged_cells.ranges}
     assert {"A1:A2", "B1:B2", "C1:C2", "D1:D2", "E1:F1"}.issubset(merges_x)
     assert ws_x.freeze_panes == "E3"
+    assert [(s.pane, s.activeCell, s.sqref) for s in ws_x.sheet_view.selection] == [
+        ("topRight", "E1", "E1"),
+        ("bottomLeft", "A3", "A3"),
+        ("bottomRight", "E3", "E3"),
+    ]
+    assert [ws_x.cell(2, col).value for col in range(5, 7)] == ["INDONESIA", "PPLG"]
     assert ws_x["E1"].value == "Nilai"
     assert ws_x["E2"].value == "INDONESIA"
     assert ws_x["F2"].value == "PPLG"
@@ -120,6 +127,7 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
     assert ws_x["E4"].value == "TU"
     assert ws_x["E4"].fill.start_color.rgb.endswith("FFF1F2")
     assert ws_x["F4"].value is None  # BUDI TPM does not take PPLG -> empty, NOT TU!
+    assert wb["KELAS XII"]["E3"].value == 92
     template = openpyxl.load_workbook(
         Path(__file__).resolve().parents[1] / "app" / "assets" / "school_master_style.xlsx"
     )
@@ -140,6 +148,7 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
     merges_xi = {str(rng) for rng in ws_xi.merged_cells.ranges}
     assert merges_xi == {"A1:A2", "B1:B2", "C1:C2", "D1:D2"}
     assert ws_xi.freeze_panes == "C3"
+    assert ws_xi.sheet_view.selection[-1].activeCell == "C3"
     assert ws_xi["E1"].value is None
     wb.close()
 

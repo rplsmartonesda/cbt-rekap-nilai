@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.db.connection import open_db
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 MIGRATION_V1_SQL = """
 -- 1. Sesi / Event Ujian (mis. "PAS Ganjil 26/27")
@@ -228,6 +228,16 @@ def run_migrations(conn: sqlite3.Connection) -> int:
         conn.execute("PRAGMA user_version = 3;")
         conn.commit()
         current = 3
+
+    if current < 4:
+        from app.services.religion_subjects import consolidate_religion_subjects
+
+        session_ids = [int(row[0]) for row in conn.execute("SELECT id FROM exam_sessions").fetchall()]
+        for session_id in session_ids:
+            consolidate_religion_subjects(conn, session_id)
+        conn.execute("PRAGMA user_version = 4;")
+        conn.commit()
+        current = 4
 
     return current
 

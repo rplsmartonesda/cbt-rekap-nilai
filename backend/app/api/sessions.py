@@ -17,6 +17,7 @@ from app.schemas.api import (
     SessionOverviewOut,
     SessionUpdateRequest,
     SubjectAliasOut,
+    SubjectCreateRequest,
     SubjectOut,
     SubjectRenameRequest,
     SubjectReorderRequest,
@@ -330,6 +331,49 @@ def list_subjects(
         )
         for r in rows
     ]
+
+
+@router.post("/{session_id}/subjects", response_model=SubjectOut, status_code=201)
+def create_subject(
+    session_id: int,
+    body: SubjectCreateRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> SubjectOut:
+    ensure_session_unlocked(conn, session_id)
+    display_name = normalize_whitespace(body.display_name)
+    canonical_key = normalize_subject_key(display_name)
+    if not canonical_key:
+        raise HTTPException(status_code=400, detail="Nama kolom tidak boleh kosong.")
+
+    with transaction(conn):
+        existing = conn.execute(
+            "SELECT display_name FROM subjects WHERE session_id = ? AND grade_level = ? AND canonical_key = ?",
+            (session_id, body.grade_level, canonical_key),
+        ).fetchone()
+        if existing is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Kolom '{existing['display_name']}' sudah ada di KELAS {body.grade_level}.",
+            )
+        next_order = conn.execute(
+            "SELECT COALESCE(MAX(sort_order), 0) + 1 FROM subjects WHERE session_id = ? AND grade_level = ?",
+            (session_id, body.grade_level),
+        ).fetchone()[0]
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        cursor = conn.execute(
+            "INSERT INTO subjects (session_id, grade_level, canonical_key, display_name, sort_order, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (session_id, body.grade_level, canonical_key, display_name, next_order, now),
+        )
+
+    return SubjectOut(
+        id=int(cursor.lastrowid),
+        session_id=session_id,
+        grade_level=body.grade_level,
+        canonical_key=canonical_key,
+        display_name=display_name,
+        sort_order=int(next_order),
+    )
 
 
 @router.patch("/{session_id}/subjects/{subject_id}", response_model=SubjectOut)

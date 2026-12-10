@@ -13,9 +13,11 @@ Aplikasi desktop **100% offline** untuk **Windows & macOS (Apple Silicon)** guna
   - Membedakan 3 keadaan secara tegas: **Nilai Real**, **`TU`** (ada di CBT, nilai kosong), dan **Kosong** (bukan mapel / beda jurusan).
   - **Ujian Susulan & Proteksi Nilai**: `TU → Nilai` diperbarui otomatis, nilai lama tidak pernah tertimpa menjadi `TU`, edit manual terlindungi, dan fitur **Auto-Heal** memperbaiki kode peserta/kelas korup.
   - **Preview Dry-Run + Audit Log + Undo Snapshot** otomatis sebelum setiap merge.
+  - Nilai Agama Islam dan Kristen otomatis masuk ke satu kolom **AGAMA** per kelas. Sesi lama dengan kolom terpisah dirapikan saat aplikasi versi baru dibuka, setelah membuat snapshot.
 - **Konversi Nilai Non-Destruktif (`Decimal` `ROUND_HALF_UP`)**:
   - 3 lapis hierarki: **Override Per Mapel > Per Tingkat (`X`/`XI`/`XII`) > Global**.
   - 3 mode: **Real**, **Clamp Min-Max**, dan **Skala Linear / Katrol Proporsional** (dengan live simulator & opsi `zero_as_tu`).
+  - Editor **Semua kelas sekaligus** menerapkan satu mode ke X, XI, XII; batas bawah/atas dan perlakuan nilai 0 sebagai TU dapat dibedakan per kelas. Ketiga aturan disimpan bersama dalam satu transaksi.
 - **Export Excel `.xlsx` sesuai Master terbaru**: 3 sheet (`KELAS X`, `KELAS XI`, `KELAS XII`) atau 6 sheet (`BOTH`: Konversi + Real). Header, lebar kolom, dan style per sel mengikuti template tanpa data siswa dari Master `DAFTAR NILAI UJIAN PAS GANJIL 2627-TERBARU.xlsx`. Nilai selalu diambil dari database sesi. Pengaturan Tampilan & Warna Sel dapat mengganti warna sel tanpa nilai di tabel rekap dan ekspor.
 - **In-App Auto-Updater via GitHub Releases**: Repo rilis `rplsmartonesda/cbt-rekap-nilai` sudah menjadi sumber bawaan, dengan opsi override untuk build lain. Cek pembaruan saat ada internet, verifikasi checksum **SHA-256** sebelum memasang installer, dan tetap dapat digunakan saat offline.
 
@@ -76,7 +78,7 @@ Remove-Item Env:CBT_REKAP_SKIP_SAMPLE_DATA
 Jalankan dari root folder `cbt-rekap-nilai/`:
 
 ```powershell
-.\packaging\build.ps1 -Version 0.1.4
+.\packaging\build.ps1 -Version 0.1.6
 ```
 
 Pipeline `build.ps1` otomatis menjalankan:

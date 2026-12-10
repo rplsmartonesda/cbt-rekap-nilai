@@ -6,6 +6,8 @@ import sqlite3
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from app.services.merge_engine import MergeOptions, commit_merge, preview_merge
 from app.services.normalization import normalize_name
 from app.services.xls_parser import ParsedCbtFile, ParsedCbtStudentRow, parse_cbt_xls
@@ -70,6 +72,80 @@ def _make_parsed_file(
         scored_count=scored,
         tu_count=tu,
     )
+
+
+@pytest.mark.parametrize("christian_first", [False, True])
+def test_islam_and_christian_merge_into_one_agama_column(
+    db_conn: sqlite3.Connection, christian_first: bool
+) -> None:
+    session_id = _create_session(db_conn, f"Agama bersama {christian_first}")
+    islam = _make_parsed_file(
+        filename="islam.xls", grade="X", subject="Pend. Agama & B. P. X (ISLAM)",
+        rows=[
+            ("101", "SISWA ISLAM", "X RPL", "SCORED", Decimal("91")),
+            ("102", "SISWA KRISTEN", "X RPL", "TU", None),
+        ],
+    )
+    christian = _make_parsed_file(
+        filename="kristen.xls", grade="X", subject="Pend. Agama & B. P. (KRISTEN)",
+        rows=[("102", "SISWA KRISTEN", "X RPL", "SCORED", Decimal("93"))],
+    )
+    files = [christian, islam] if christian_first else [islam, christian]
+    preview = preview_merge(db_conn, session_id, files)
+    assert preview.can_commit
+    assert [report.mapped_subject_name for report in preview.file_reports] == ["AGAMA", "AGAMA"]
+    commit_merge(db_conn, session_id, files)
+    assert db_conn.execute(
+        "SELECT COUNT(*) FROM subjects WHERE session_id = ? AND grade_level = 'X'", (session_id,)
+    ).fetchone()[0] == 1
+    values = {
+        row["participant_code"]: row["score_real"]
+        for row in db_conn.execute(
+            "SELECT st.participant_code, sc.score_real FROM scores sc "
+            "JOIN students st ON st.id = sc.student_id WHERE sc.session_id = ?",
+            (session_id,),
+        ).fetchall()
+    }
+    assert values == {"101": "91", "102": "93"}
+
+
+def test_reupload_same_rows_is_idempotent_and_newer_changed_score_replaces_old(
+    db_conn: sqlite3.Connection,
+) -> None:
+    session_id = _create_session(db_conn, "Uji upload ulang")
+    original = _make_parsed_file(
+        filename="awal.xls", grade="XI", subject="MATEMATIKA",
+        rows=[
+            ("101", "SISWA SATU", "XI RPL", "SCORED", Decimal("80")),
+            ("102", "SISWA DUA", "XI RPL", "SCORED", Decimal("85")),
+        ],
+    )
+    commit_merge(db_conn, session_id, [original])
+    repeated = commit_merge(db_conn, session_id, [original])
+    assert repeated.total_unchanged == 2
+    assert repeated.total_updated_score == 0
+    assert db_conn.execute("SELECT COUNT(*) FROM students WHERE session_id = ?", (session_id,)).fetchone()[0] == 2
+    assert db_conn.execute("SELECT COUNT(*) FROM scores WHERE session_id = ?", (session_id,)).fetchone()[0] == 2
+
+    changed = _make_parsed_file(
+        filename="revisi.xls", grade="XI", subject="MATEMATIKA",
+        rows=[
+            ("101", "SISWA SATU", "XI RPL", "SCORED", Decimal("91")),
+            ("102", "SISWA DUA", "XI RPL", "SCORED", Decimal("85")),
+        ],
+        exported_at="2026-12-10T15:00:00",
+    )
+    result = commit_merge(db_conn, session_id, [changed])
+    assert result.total_updated_score == 1
+    assert result.total_unchanged == 1
+    assert db_conn.execute("SELECT COUNT(*) FROM students WHERE session_id = ?", (session_id,)).fetchone()[0] == 2
+    assert db_conn.execute("SELECT COUNT(*) FROM scores WHERE session_id = ?", (session_id,)).fetchone()[0] == 2
+    rows = db_conn.execute(
+        "SELECT st.participant_code, sc.score_real FROM scores sc "
+        "JOIN students st ON st.id = sc.student_id WHERE sc.session_id = ? ORDER BY st.participant_code",
+        (session_id,),
+    ).fetchall()
+    assert [(row["participant_code"], row["score_real"]) for row in rows] == [("101", "91"), ("102", "85")]
 
 
 def test_merge_three_real_xls_into_empty_session(
