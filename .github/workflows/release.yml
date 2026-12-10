@@ -46,11 +46,11 @@ jobs:
         shell: pwsh
         run: |
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $ver = "${{ inputs.version }}".Trim().TrimStart("v", "V")
+            $ver = "${{ inputs.version }}".Trim().TrimStart("v", "V", ".")
             $tag = "v$ver"
           } else {
             $tag = "${{ github.ref_name }}"
-            $ver = $tag.TrimStart("v", "V")
+            $ver = $tag.Trim().TrimStart("v", "V", ".")
           }
           echo "version=$ver" >> $env:GITHUB_OUTPUT
           echo "tag=$tag" >> $env:GITHUB_OUTPUT
@@ -170,13 +170,11 @@ jobs:
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             RAW_VER="${{ inputs.version }}"
-            VER="${RAW_VER#v}"
-            VER="${VER#V}"
+            VER="$(printf '%s' "${RAW_VER}" | sed -E 's/^[[:space:]]*[vV.]*//; s/[[:space:]]*$//')"
             TAG="v${VER}"
           else
             TAG="${{ github.ref_name }}"
-            VER="${TAG#v}"
-            VER="${VER#V}"
+            VER="$(printf '%s' "${TAG}" | sed -E 's/^[[:space:]]*[vV.]*//; s/[[:space:]]*$//')"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"

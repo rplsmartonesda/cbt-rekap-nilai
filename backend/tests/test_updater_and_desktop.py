@@ -54,6 +54,7 @@ def _start_local_http_server(routes: dict[str, tuple[int, bytes, str]]):
 def test_parse_semver_variants() -> None:
     assert parse_semver("0.1.0") == (0, 1, 0)
     assert parse_semver("v0.2.0") == (0, 2, 0)
+    assert parse_semver("v.0.1.1") == (0, 1, 1)
     assert parse_semver("V1.10.3") == (1, 10, 3)
     assert parse_semver("1.2") == (1, 2, 0)
     assert parse_semver("0.2.0-beta.1") == (0, 2, 0)
@@ -184,6 +185,7 @@ def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
         )
         assert res_same["configured"] is True
         assert res_same["offline"] is False
+        assert res_same["status"] == "up_to_date", res_same
         assert res_same["update_available"] is False
 
         # 2. Update available when remote > current
@@ -191,6 +193,7 @@ def test_check_and_download_verify_installer_end_to_end(tmp_path: Path) -> None:
             f"http://127.0.0.1:{port}/latest.json",
             platform_name="windows",
         )
+        assert res_new["status"] == "update_available", res_new
         assert res_new["update_available"] is True
         assert res_new["latest_version"] == "99.2.0"
         assert res_new["sha256"] == valid_sha
@@ -248,8 +251,10 @@ def test_updates_api_endpoints_via_testclient(
 
         r_chk = client.get("/api/system/updates/check")
         assert r_chk.status_code == 200
-        assert r_chk.json()["update_available"] is True
-        assert r_chk.json()["latest_version"] == "99.3.0"
+        chk_body = r_chk.json()
+        assert chk_body["status"] == "update_available", chk_body
+        assert chk_body["update_available"] is True
+        assert chk_body["latest_version"] == "99.3.0"
 
         # Install endpoint verifies SHA-256 and does NOT launch .exe in TestClient mode
         r_inst = client.post(

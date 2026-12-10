@@ -13,7 +13,7 @@ except ImportError:
 
 APP_NAME = "CBT Rekap Nilai"
 APP_SLUG = "cbt-rekap-nilai"
-APP_VERSION = str(getattr(_build_meta, "APP_VERSION", "0.1.0"))
+APP_VERSION = str(getattr(_build_meta, "APP_VERSION", "0.1.0")).strip().lstrip("vV.") or "0.1.0"
 DB_FILENAME = "cbt_rekap_nilai.db"
 
 # Optional GitHub repository ("owner/repo") for in-app auto-updater via GitHub Releases.

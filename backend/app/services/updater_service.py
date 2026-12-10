@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 from app.config import APP_VERSION, get_update_manifest_url
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
-_SEMVER_CORE_RE = re.compile(r"^\s*[vV]?(\d+(?:\.\d+)*)")
+_SEMVER_CORE_RE = re.compile(r"^\s*[vV]?\.?(\d+(?:\.\d+)*)")
 _SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.(?:exe|dmg)$", re.IGNORECASE)
 _CHUNK_SIZE = 64 * 1024  # 64 KiB
 
