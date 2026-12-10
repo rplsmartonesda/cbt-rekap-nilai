@@ -1,12 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Edit3, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Edit3, Eraser, Maximize2, Minimize2, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import PrimaryPill from "../components/PrimaryPill";
 import LockedBanner from "../components/LockedBanner";
-import { createSubject, getGradeRecap, manualEditScore } from "../lib/api";
+import { createSubject, getGradeRecap, manualEditScore, moveRecapRows, reorderSubjects, saveRecapStyles } from "../lib/api";
 import { isDarkHexColor } from "../lib/colors";
 
 const GRADES = ["X", "XI", "XII"];
+const BACKGROUND_PRESETS = ["#FFFFFF", "#FCE7F3", "#FEF08A", "#DCFCE7", "#DBEAFE", "#E2E8F0"];
+const TEXT_PRESETS = ["#0B1B33", "#BE123C", "#166534", "#1D4ED8"];
+const emptySelection = () => ({ scope: null, studentIds: [], subjectIds: [], cells: [], anchor: null, focus: null });
+
+function visibleStyle(formatting, studentId, subjectId) {
+  const style = {};
+  const sources = [
+    subjectId != null ? formatting?.columns?.[String(subjectId)] : null,
+    studentId != null ? formatting?.rows?.[String(studentId)] : null,
+    studentId != null && subjectId != null ? formatting?.cells?.[`${studentId}:${subjectId}`] : null,
+  ];
+  sources.forEach((source) => {
+    if (source) Object.entries(source).forEach(([key, value]) => { if (value != null) style[key] = value; });
+  });
+  if (style.background_color && !style.text_color && isDarkHexColor(style.background_color)) {
+    style.text_color = "#FFFFFF";
+  }
+  return style;
+}
+
+function cssStyle(style, fallbackBackground) {
+  return {
+    backgroundColor: style.background_color || fallbackBackground,
+    color: style.text_color,
+    fontWeight: style.bold === true ? 700 : style.bold === false ? 400 : undefined,
+  };
+}
 
 export default function RecapPage({
   activeSession,
@@ -38,6 +65,13 @@ export default function RecapPage({
   const [showNewSubject, setShowNewSubject] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState("");
   const [savingSubject, setSavingSubject] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [selection, setSelection] = useState(emptySelection);
+  const [savingFormat, setSavingFormat] = useState(false);
+  const [movingRows, setMovingRows] = useState(false);
+  const [customBackground, setCustomBackground] = useState("#FCE7F3");
+  const [customText, setCustomText] = useState("#BE123C");
+  const gridRef = useRef(null);
 
   // Manual cell edit modal state
   const [editCell, setEditCell] = useState(null); // { student, subject, cell }
@@ -58,13 +92,37 @@ export default function RecapPage({
     setEditCell(null);
     setShowNewSubject(false);
     setNewSubjectName("");
+    setSelection(emptySelection());
   }, [activeSession?.id]);
 
   useEffect(() => {
     setClassFilter("");
     setShowNewSubject(false);
     setNewSubjectName("");
+    setSelection(emptySelection());
   }, [grade]);
+
+  useEffect(() => {
+    setSelection(emptySelection());
+  }, [classFilter, debouncedQ]);
+
+  useEffect(() => {
+    if (!isActive) setFullscreen(false);
+  }, [isActive]);
+
+  useEffect(() => {
+    if (!fullscreen) return undefined;
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onEscape = (event) => {
+      if (event.key === "Escape" && !editCell) setFullscreen(false);
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      document.body.style.overflow = oldOverflow;
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [fullscreen, editCell]);
 
   const handleCreateSubject = async (event) => {
     event.preventDefault();
@@ -162,6 +220,166 @@ export default function RecapPage({
     }
   };
 
+  const selectCell = (rowIndex, columnIndex, event = {}) => {
+    if (!data?.rows[rowIndex] || !data?.subjects[columnIndex]) return;
+    const cell = { student_id: data.rows[rowIndex].student_id, subject_id: data.subjects[columnIndex].id };
+    setSelection((previous) => {
+      if (event.shiftKey && previous.scope === "CELL" && previous.anchor) {
+        const firstRow = Math.min(previous.anchor.row, rowIndex);
+        const lastRow = Math.max(previous.anchor.row, rowIndex);
+        const firstColumn = Math.min(previous.anchor.column, columnIndex);
+        const lastColumn = Math.max(previous.anchor.column, columnIndex);
+        const cells = [];
+        for (let row = firstRow; row <= lastRow; row += 1) {
+          for (let column = firstColumn; column <= lastColumn; column += 1) {
+            cells.push({ student_id: data.rows[row].student_id, subject_id: data.subjects[column].id });
+          }
+        }
+        return { scope: "CELL", cells, studentIds: [], subjectIds: [], anchor: previous.anchor, focus: { row: rowIndex, column: columnIndex } };
+      }
+      if ((event.ctrlKey || event.metaKey) && previous.scope === "CELL") {
+        const key = `${cell.student_id}:${cell.subject_id}`;
+        const exists = previous.cells.some((item) => `${item.student_id}:${item.subject_id}` === key);
+        return {
+          ...previous,
+          cells: exists ? previous.cells.filter((item) => `${item.student_id}:${item.subject_id}` !== key) : [...previous.cells, cell],
+          anchor: { row: rowIndex, column: columnIndex },
+          focus: { row: rowIndex, column: columnIndex },
+        };
+      }
+      return { scope: "CELL", cells: [cell], studentIds: [], subjectIds: [], anchor: { row: rowIndex, column: columnIndex }, focus: { row: rowIndex, column: columnIndex } };
+    });
+    gridRef.current?.focus({ preventScroll: true });
+  };
+
+  const selectRow = (rowIndex, event = {}) => {
+    if (!data?.rows[rowIndex]) return;
+    const id = data.rows[rowIndex].student_id;
+    setSelection((previous) => {
+      if (event.shiftKey && previous.scope === "ROW" && previous.anchor) {
+        const start = Math.min(previous.anchor.row, rowIndex);
+        const end = Math.max(previous.anchor.row, rowIndex);
+        return { scope: "ROW", studentIds: data.rows.slice(start, end + 1).map((row) => row.student_id), subjectIds: [], cells: [], anchor: previous.anchor };
+      }
+      if ((event.ctrlKey || event.metaKey) && previous.scope === "ROW") {
+        return { ...previous, studentIds: previous.studentIds.includes(id) ? previous.studentIds.filter((item) => item !== id) : [...previous.studentIds, id], anchor: { row: rowIndex } };
+      }
+      return { scope: "ROW", studentIds: [id], subjectIds: [], cells: [], anchor: { row: rowIndex } };
+    });
+    gridRef.current?.focus({ preventScroll: true });
+  };
+
+  const selectColumn = (columnIndex, event = {}) => {
+    if (!data?.subjects[columnIndex]) return;
+    const id = data.subjects[columnIndex].id;
+    setSelection((previous) => {
+      if (event.shiftKey && previous.scope === "COLUMN" && previous.anchor) {
+        const start = Math.min(previous.anchor.column, columnIndex);
+        const end = Math.max(previous.anchor.column, columnIndex);
+        return { scope: "COLUMN", subjectIds: data.subjects.slice(start, end + 1).map((subject) => subject.id), studentIds: [], cells: [], anchor: previous.anchor };
+      }
+      if ((event.ctrlKey || event.metaKey) && previous.scope === "COLUMN") {
+        return { ...previous, subjectIds: previous.subjectIds.includes(id) ? previous.subjectIds.filter((item) => item !== id) : [...previous.subjectIds, id], anchor: { column: columnIndex } };
+      }
+      return { scope: "COLUMN", subjectIds: [id], studentIds: [], cells: [], anchor: { column: columnIndex } };
+    });
+    gridRef.current?.focus({ preventScroll: true });
+  };
+
+  const selectionCount = selection.scope === "ROW" ? selection.studentIds.length
+    : selection.scope === "COLUMN" ? selection.subjectIds.length : selection.cells.length;
+
+  const applyFormatting = async (changes) => {
+    if (!selectionCount || selectionCount > 5000 || savingFormat || isLocked) return;
+    setSavingFormat(true);
+    try {
+      await saveRecapStyles(activeSession.id, {
+        grade_level: grade,
+        scope: selection.scope,
+        student_ids: selection.studentIds,
+        subject_ids: selection.subjectIds,
+        cells: selection.cells,
+        ...changes,
+      });
+      await loadRecap();
+    } catch (error) {
+      onNotify({ tone: "error", title: "Gagal menyimpan format", message: error.message });
+    } finally {
+      setSavingFormat(false);
+    }
+  };
+
+  const moveSelectedRows = async (direction) => {
+    if (selection.scope !== "ROW" || !selection.studentIds.length || movingRows || classFilter || debouncedQ || isLocked) return;
+    setMovingRows(true);
+    try {
+      const result = await moveRecapRows(activeSession.id, { grade_level: grade, student_ids: selection.studentIds, direction });
+      if (result.moved) {
+        setSelection((current) => ({ ...current, anchor: null }));
+        await loadRecap();
+      }
+    } catch (error) {
+      onNotify({ tone: "error", title: "Gagal memindahkan baris", message: error.message });
+    } finally {
+      setMovingRows(false);
+    }
+  };
+
+  const moveSelectedColumns = async (direction) => {
+    if (selection.scope !== "COLUMN" || !selection.subjectIds.length || movingRows || isLocked || !data) return;
+    const ordered = data.subjects.map((subject) => subject.id);
+    const before = ordered.join(",");
+    const selected = new Set(selection.subjectIds);
+    const indices = direction === "LEFT" ? [...ordered.keys()].slice(1) : [...ordered.keys()].slice(0, -1).reverse();
+    for (const index of indices) {
+      if (direction === "LEFT" && selected.has(ordered[index]) && !selected.has(ordered[index - 1])) {
+        [ordered[index - 1], ordered[index]] = [ordered[index], ordered[index - 1]];
+      } else if (direction === "RIGHT" && selected.has(ordered[index]) && !selected.has(ordered[index + 1])) {
+        [ordered[index], ordered[index + 1]] = [ordered[index + 1], ordered[index]];
+      }
+    }
+    if (ordered.join(",") === before) return;
+    setMovingRows(true);
+    try {
+      await reorderSubjects(activeSession.id, grade, ordered);
+      setSelection((current) => ({ ...current, anchor: { column: ordered.indexOf(current.subjectIds[0]) } }));
+      await loadRecap();
+    } catch (error) {
+      onNotify({ tone: "error", title: "Gagal memindahkan kolom", message: error.message });
+    } finally {
+      setMovingRows(false);
+    }
+  };
+
+  const editSelectedCell = () => {
+    if (selection.scope !== "CELL" || selection.cells.length !== 1 || isLocked) return;
+    const target = selection.cells[0];
+    const row = data?.rows.find((item) => item.student_id === target.student_id);
+    const subject = data?.subjects.find((item) => item.id === target.subject_id);
+    if (row && subject) openEditModal(row, subject, row.cells[String(subject.id)]);
+  };
+
+  const handleGridKeyDown = (event) => {
+    if (event.target !== gridRef.current || selection.scope !== "CELL" || !selection.cells.length) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      editSelectedCell();
+      return;
+    }
+    const offsets = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+    const offset = offsets[event.key];
+    if (!offset) return;
+    const current = selection.cells[selection.cells.length - 1];
+    const rowIndex = selection.focus?.row ?? data.rows.findIndex((row) => row.student_id === current.student_id);
+    const columnIndex = selection.focus?.column ?? data.subjects.findIndex((subject) => subject.id === current.subject_id);
+    const nextRow = Math.max(0, Math.min(data.rows.length - 1, rowIndex + offset[0]));
+    const nextColumn = Math.max(0, Math.min(data.subjects.length - 1, columnIndex + offset[1]));
+    event.preventDefault();
+    selectCell(nextRow, nextColumn, { shiftKey: event.shiftKey });
+    const cellKey = `${data.rows[nextRow].student_id}:${data.subjects[nextColumn].id}`;
+    requestAnimationFrame(() => gridRef.current?.querySelector(`[data-cell-key="${cellKey}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  };
+
   if (!activeSession) {
     return (
       <div className="p-8 bg-white border rounded-2xl border-school-line text-center">
@@ -176,30 +394,37 @@ export default function RecapPage({
   const gradeCounts = Object.fromEntries(
     (overview?.grades || []).map((g) => [g.grade_level, g.student_count]),
   );
+  const selectedCellKeys = new Set(selection.cells.map((cell) => `${cell.student_id}:${cell.subject_id}`));
+  const selectedRows = new Set(selection.studentIds);
+  const selectedColumns = new Set(selection.subjectIds);
 
-  return (
-    <div className="space-y-6 animate-view-enter">
+  const pageContent = (
+    <div className={fullscreen
+      ? "fixed inset-0 z-[80] space-y-4 overflow-y-auto bg-school-paper px-4 py-4 text-school-navy sm:px-6"
+      : "space-y-6 animate-view-enter"}>
       {/* Header & Grade Segmented Tabs */}
       <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-[clamp(1.6rem,2.6vw,2.15rem)] font-extrabold leading-tight tracking-[-0.03em] text-school-navy">
             Rekap Nilai
           </h1>
-          <p className="mt-2 text-sm text-school-muted">
+          <p className={`mt-2 text-sm text-school-muted ${fullscreen ? "hidden" : ""}`}>
             {isLocked
               ? "Mode Arsip Read-Only: Anda tetap dapat memfilter, mencari siswa, dan melihat perbandingan Nilai Real & Konversi."
-              : "Cari siswa atau pilih kelas. Klik sel nilai untuk memperbaikinya."}
+              : "Pilih sel, baris, atau kolom untuk menata warna dan urutan. Klik dua kali sel untuk mengubah nilai."}
           </p>
         </div>
 
         {/* Grade Pill Tabs */}
-        <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto p-1 bg-white border rounded-full border-school-line sm:self-start">
+        <div className="flex flex-wrap items-center gap-2 sm:self-start">
+        <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto p-1 bg-white border rounded-full border-school-line">
           {GRADES.map((g) => {
             const active = grade === g;
             return (
               <button
                 key={g}
                 type="button"
+                disabled={savingFormat || movingRows}
                 onClick={() => setGrade(g)}
                 className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 min-h-[40px] rounded-full text-xs sm:text-sm font-extrabold transition-colors ${
                   active
@@ -219,6 +444,16 @@ export default function RecapPage({
             );
           })}
         </div>
+        <button
+          type="button"
+          onClick={() => setFullscreen((value) => !value)}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-school-line bg-white px-4 text-xs font-extrabold text-school-navy hover:border-school-navy/40 focus-visible:outline-2 focus-visible:outline-school-yellow"
+          aria-label={fullscreen ? "Keluar dari tampilan penuh rekap" : "Buka tampilan penuh rekap"}
+        >
+          {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          {fullscreen ? "Keluar layar penuh" : "Layar penuh"}
+        </button>
+        </div>
       </section>
 
       {/* Read-Only Banner when locked */}
@@ -228,7 +463,7 @@ export default function RecapPage({
         detail="Edit manual sel nilai dinonaktifkan selama sesi terkunci. Filter kelas, pencarian, dan toggle Real/Konversi tetap aktif penuh."
       />
 
-      {!isLocked && (
+      {!isLocked && !fullscreen && (
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -287,7 +522,7 @@ export default function RecapPage({
               })}
             </div>
 
-            {onGoToConversion && (
+            {onGoToConversion && !fullscreen && (
               <button
                 type="button"
                 onClick={onGoToConversion}
@@ -357,8 +592,79 @@ export default function RecapPage({
         </div>
       </section>
 
+      {/* Selection and formatting tools stay close to the matrix. */}
+      <section className="rounded-2xl border border-school-line bg-white p-3.5 sm:p-4" aria-label="Alat penataan rekap">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-extrabold text-school-navy">
+              {selectionCount ? `${selectionCount} ${selection.scope === "ROW" ? "baris" : selection.scope === "COLUMN" ? "kolom" : "sel"} dipilih` : "Pilih bagian tabel untuk ditata"}
+            </p>
+            <p className="mt-0.5 text-xs text-school-muted">Klik sel, nomor baris, atau judul mapel. Shift memilih rentang; Ctrl menambah pilihan.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={editSelectedCell} disabled={isLocked || selection.scope !== "CELL" || selection.cells.length !== 1}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-school-line px-3 py-2 text-xs font-bold text-school-navy hover:bg-school-paper disabled:cursor-not-allowed disabled:opacity-40">
+              <Edit3 className="h-3.5 w-3.5" /> Edit nilai
+            </button>
+            {selection.scope === "ROW" && <button type="button" onClick={() => moveSelectedRows("UP")} disabled={isLocked || movingRows || !selectionCount || Boolean(classFilter || debouncedQ)}
+              title={classFilter || debouncedQ ? "Hapus filter untuk mengatur urutan seluruh tingkat" : "Pindah satu baris ke atas"}
+              className="inline-flex items-center gap-1 rounded-xl border border-school-line px-3 py-2 text-xs font-bold text-school-navy hover:bg-school-paper disabled:cursor-not-allowed disabled:opacity-40">
+              <ArrowUp className="h-3.5 w-3.5" /> Naik
+            </button>}
+            {selection.scope === "ROW" && <button type="button" onClick={() => moveSelectedRows("DOWN")} disabled={isLocked || movingRows || !selectionCount || Boolean(classFilter || debouncedQ)}
+              title={classFilter || debouncedQ ? "Hapus filter untuk mengatur urutan seluruh tingkat" : "Pindah satu baris ke bawah"}
+              className="inline-flex items-center gap-1 rounded-xl border border-school-line px-3 py-2 text-xs font-bold text-school-navy hover:bg-school-paper disabled:cursor-not-allowed disabled:opacity-40">
+              <ArrowDown className="h-3.5 w-3.5" /> Turun
+            </button>}
+            {selection.scope === "COLUMN" && <button type="button" onClick={() => moveSelectedColumns("LEFT")} disabled={isLocked || movingRows || !selectionCount}
+              className="inline-flex items-center gap-1 rounded-xl border border-school-line px-3 py-2 text-xs font-bold text-school-navy hover:bg-school-paper disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" /> Kiri</button>}
+            {selection.scope === "COLUMN" && <button type="button" onClick={() => moveSelectedColumns("RIGHT")} disabled={isLocked || movingRows || !selectionCount}
+              className="inline-flex items-center gap-1 rounded-xl border border-school-line px-3 py-2 text-xs font-bold text-school-navy hover:bg-school-paper disabled:opacity-40"><ArrowRight className="h-3.5 w-3.5" /> Kanan</button>}
+            <button type="button" onClick={() => setSelection(emptySelection())} disabled={!selectionCount}
+              className="rounded-xl border border-school-line px-3 py-2 text-xs font-bold text-school-muted hover:bg-school-paper disabled:opacity-40">Batal pilih</button>
+          </div>
+        </div>
+        {selectionCount > 0 && !isLocked && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-school-line pt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-bold text-school-muted">Latar</span>
+              {BACKGROUND_PRESETS.map((color) => (
+                <button key={color} type="button" onClick={() => applyFormatting({ background_color: color })} disabled={savingFormat || selectionCount > 5000}
+                  aria-label={`Warna latar ${color}`} title={color}
+                  className="h-7 w-7 rounded-md border border-school-navy/20 ring-offset-2 hover:ring-2 hover:ring-school-yellow focus-visible:ring-2 focus-visible:ring-school-yellow disabled:opacity-40"
+                  style={{ backgroundColor: color }} />
+              ))}
+              <input type="color" value={customBackground} onChange={(event) => setCustomBackground(event.target.value)} aria-label="Pilih warna latar khusus" className="h-8 w-9 cursor-pointer rounded border border-school-line bg-white p-0.5" />
+              <button type="button" onClick={() => applyFormatting({ background_color: customBackground })} disabled={savingFormat || selectionCount > 5000}
+                aria-label="Terapkan warna latar khusus"
+                className="rounded-lg border border-school-line px-2 py-1.5 text-[11px] font-bold text-school-navy hover:bg-school-paper disabled:opacity-40">Terapkan</button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-bold text-school-muted">Teks</span>
+              {TEXT_PRESETS.map((color) => (
+                <button key={color} type="button" onClick={() => applyFormatting({ text_color: color })} disabled={savingFormat || selectionCount > 5000}
+                  aria-label={`Warna teks ${color}`} title={color}
+                  className="h-7 w-7 rounded-full border border-school-navy/20 ring-offset-2 hover:ring-2 hover:ring-school-yellow focus-visible:ring-2 focus-visible:ring-school-yellow disabled:opacity-40"
+                  style={{ backgroundColor: color }} />
+              ))}
+              <input type="color" value={customText} onChange={(event) => setCustomText(event.target.value)} aria-label="Pilih warna teks khusus" className="h-8 w-9 cursor-pointer rounded border border-school-line bg-white p-0.5" />
+              <button type="button" onClick={() => applyFormatting({ text_color: customText })} disabled={savingFormat || selectionCount > 5000}
+                aria-label="Terapkan warna teks khusus"
+                className="rounded-lg border border-school-line px-2 py-1.5 text-[11px] font-bold text-school-navy hover:bg-school-paper disabled:opacity-40">Terapkan</button>
+            </div>
+            <button type="button" onClick={() => applyFormatting({ bold: true })} disabled={savingFormat || selectionCount > 5000}
+              className="inline-flex items-center gap-1 rounded-lg border border-school-line px-2.5 py-1.5 text-xs font-bold text-school-navy hover:bg-school-paper disabled:opacity-40"><Bold className="h-4 w-4" /> Tebal</button>
+            <button type="button" onClick={() => applyFormatting({ bold: false })} disabled={savingFormat || selectionCount > 5000}
+              className="rounded-lg border border-school-line px-2.5 py-1.5 text-xs font-bold text-school-navy hover:bg-school-paper disabled:opacity-40">Normal</button>
+            <button type="button" onClick={() => applyFormatting({ clear: true })} disabled={savingFormat || selectionCount > 5000}
+              className="inline-flex items-center gap-1 rounded-lg border border-school-line px-2.5 py-1.5 text-xs font-bold text-school-muted hover:bg-school-paper disabled:opacity-40"><Eraser className="h-4 w-4" /> Hapus format</button>
+            <span className="text-[11px] text-school-muted" role="status">{savingFormat ? "Menyimpan format..." : selectionCount > 5000 ? "Pilih maksimal 5.000 sel sekaligus." : "Perubahan langsung tersimpan untuk ekspor."}</span>
+          </div>
+        )}
+      </section>
+
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-school-muted px-1">
+      <div className={`flex flex-wrap items-center gap-4 text-xs font-semibold text-school-muted px-1 ${fullscreen ? "hidden" : ""}`}>
         <span className="inline-flex items-center gap-1.5">
           <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-extrabold text-[11px]">
             TU
@@ -406,12 +712,14 @@ export default function RecapPage({
               : `Belum ada data siswa yang cocok pada KELAS ${grade}.`}
           </div>
         ) : (
-          <div className="overflow-auto max-h-[65vh] recap-scroll">
-            <table className="w-max min-w-full border-collapse text-xs sm:text-[13px]">
+          <div ref={gridRef} tabIndex={0} onKeyDown={handleGridKeyDown} aria-label="Tabel rekap nilai, gunakan panah untuk berpindah sel dan Enter untuk edit"
+            className={`overflow-auto recap-scroll focus:outline-none ${fullscreen ? "max-h-[calc(100dvh-22rem)] min-h-[45vh]" : "max-h-[65vh]"}`}>
+            <table className={`w-max min-w-full border-collapse ${fullscreen ? "text-sm" : "text-xs sm:text-[13px]"}`}>
               <thead className="sticky top-0 z-20">
                 <tr className="bg-school-navy text-white">
                   <th className="hidden sm:table-cell sticky left-0 z-30 bg-school-navy w-12 min-w-[3rem] px-2.5 py-3 text-center font-extrabold border-r border-white/10">
-                    No
+                    <button type="button" title="Pilih semua baris yang terlihat" onClick={() => setSelection({ scope: "ROW", studentIds: data.rows.map((row) => row.student_id), subjectIds: [], cells: [], anchor: { row: 0 } })}
+                      className="rounded px-1 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-school-yellow">No</button>
                   </th>
                   <th className="hidden sm:table-cell sticky left-12 z-30 bg-school-navy w-28 min-w-[7rem] px-3 py-3 text-left font-extrabold border-r border-white/10">
                     Kode Peserta
@@ -419,17 +727,19 @@ export default function RecapPage({
                   <th className="sticky left-0 sm:left-[10rem] z-30 bg-school-navy w-[152px] min-w-[140px] max-w-[160px] sm:w-56 sm:min-w-[14rem] sm:max-w-[14rem] px-2.5 sm:px-3 py-3 text-left font-extrabold border-r border-white/15 shadow-[4px_0_12px_-6px_rgba(0,0,0,0.4)]">
                     Nama Lengkap
                   </th>
-                  <th className="px-3 py-3 text-left font-extrabold border-r border-white/10 min-w-[9rem] sm:min-w-[10.5rem]">
+                  <th className={`px-3 py-3 text-left font-extrabold border-r border-white/10 min-w-[9rem] sm:min-w-[10.5rem] ${fullscreen ? "hidden sm:table-cell" : ""}`}>
                     Kelas
                   </th>
-                  {data.subjects.map((sb) => (
+                  {data.subjects.map((sb, columnIndex) => (
                     <th
                       key={sb.id}
                       title={`${sb.display_name} · Mode: ${sb.effective_rule.mode} (${sb.effective_rule.scope})`}
-                      className="px-3 py-2.5 text-center font-extrabold border-r border-white/10 min-w-[6.5rem] max-w-[9rem]"
+                      onClick={(event) => selectColumn(columnIndex, event)}
+                      style={cssStyle(visibleStyle(data.formatting, null, sb.id))}
+                      className={`px-3 py-2.5 text-center font-extrabold border-r border-white/10 min-w-[6.5rem] max-w-[9rem] cursor-pointer hover:ring-2 hover:ring-inset hover:ring-school-yellow ${selection.scope === "COLUMN" && selectedColumns.has(sb.id) ? "ring-2 ring-inset ring-school-yellow" : ""}`}
                     >
                       <div className="leading-tight truncate">{sb.display_name}</div>
-                      <div className="mt-0.5 text-[10px] font-mono font-bold text-school-yellow/90">
+                      <div className="mt-0.5 text-[10px] font-mono font-bold opacity-80">
                         {sb.effective_rule.mode === "REAL"
                           ? "REAL"
                           : `${sb.effective_rule.mode} ${sb.effective_rule.min_target}-${sb.effective_rule.max_target}`}
@@ -440,55 +750,65 @@ export default function RecapPage({
               </thead>
 
               <tbody className="divide-y divide-school-line">
-                {data.rows.map((row) => (
+                {data.rows.map((row, rowIndex) => (
                   <tr key={row.student_id} className="group hover:bg-school-yellow-tint/35">
-                    <td className="hidden sm:table-cell sticky left-0 z-10 bg-white group-hover:bg-[#FFFBE6] w-12 min-w-[3rem] px-2.5 py-2 text-center font-mono text-school-muted tabular-nums border-r border-school-line">
-                      {row.no}
+                    <td style={cssStyle(visibleStyle(data.formatting, row.student_id, null), selection.scope === "ROW" && selectedRows.has(row.student_id) ? "#FFF3B0" : undefined)}
+                      className="hidden sm:table-cell sticky left-0 z-10 bg-white group-hover:bg-[#FFFBE6] w-12 min-w-[3rem] px-2.5 py-2 text-center font-mono text-school-muted tabular-nums border-r border-school-line">
+                      <button type="button" onClick={(event) => selectRow(rowIndex, event)} title="Pilih baris; Shift memilih rentang, Ctrl menambah"
+                        className="min-h-7 min-w-7 rounded hover:bg-school-yellow/40 focus-visible:outline-2 focus-visible:outline-school-yellow">{row.no}</button>
                     </td>
-                    <td className="hidden sm:table-cell sticky left-12 z-10 bg-white group-hover:bg-[#FFFBE6] w-28 min-w-[7rem] px-3 py-2 font-mono font-bold text-school-navy tabular-nums border-r border-school-line">
+                    <td style={cssStyle(visibleStyle(data.formatting, row.student_id, null))} className="hidden sm:table-cell sticky left-12 z-10 bg-white group-hover:bg-[#FFFBE6] w-28 min-w-[7rem] px-3 py-2 font-mono font-bold text-school-navy tabular-nums border-r border-school-line">
                       {row.participant_code}
                     </td>
-                    <td className="sticky left-0 sm:left-[10rem] z-10 bg-white group-hover:bg-[#FFFBE6] w-[152px] min-w-[140px] max-w-[160px] sm:w-56 sm:min-w-[14rem] sm:max-w-[14rem] px-2.5 sm:px-3 py-2 font-bold text-school-navy border-r border-school-line shadow-[4px_0_10px_-8px_rgba(11,27,51,0.3)]">
+                    <td onClick={(event) => selectRow(rowIndex, event)} title="Pilih baris"
+                      style={cssStyle(visibleStyle(data.formatting, row.student_id, null))}
+                      className="sticky left-0 sm:left-[10rem] z-10 bg-white group-hover:bg-[#FFFBE6] w-[152px] min-w-[140px] max-w-[160px] sm:w-56 sm:min-w-[14rem] sm:max-w-[14rem] px-2.5 sm:px-3 py-2 font-bold text-school-navy border-r border-school-line shadow-[4px_0_10px_-8px_rgba(11,27,51,0.3)] cursor-pointer">
                       <div className="truncate leading-snug">{row.full_name}</div>
                       <div className="sm:hidden mt-0.5 text-[10px] font-mono font-semibold text-school-muted tabular-nums truncate">
                         {row.participant_code}
                       </div>
                     </td>
-                    <td className="px-3 py-2 text-school-muted whitespace-nowrap border-r border-school-line">
+                    <td style={cssStyle(visibleStyle(data.formatting, row.student_id, null))} className={`px-3 py-2 text-school-muted whitespace-nowrap border-r border-school-line ${fullscreen ? "hidden sm:table-cell" : ""}`}>
                       {row.class_label_raw}
                     </td>
 
-                    {data.subjects.map((sb) => {
+                    {data.subjects.map((sb, columnIndex) => {
                       const cell = row.cells[String(sb.id)];
                       const tooltip = !cell
                         ? `${sb.display_name}: Kosong (tidak mengikuti / klik untuk isi manual)`
                         : `${sb.display_name} · Tampil: ${cell.display_value} | Real: ${
                             cell.real_value ?? "TU"
                           } | Sumber: ${cell.source_type}${cell.is_bypassed ? " (Bypass Konversi)" : ""}`;
+                      const formatted = visibleStyle(data.formatting, row.student_id, sb.id);
+                      const selected = selection.scope === "CELL" && selectedCellKeys.has(`${row.student_id}:${sb.id}`);
+                      const columnSelected = selection.scope === "COLUMN" && selectedColumns.has(sb.id);
+                      const rowSelected = selection.scope === "ROW" && selectedRows.has(row.student_id);
 
                       return (
                         <td
                           key={sb.id}
+                          data-cell-key={`${row.student_id}:${sb.id}`}
                           title={tooltip}
-                          onClick={() => !isLocked && openEditModal(row, sb, cell)}
-                          style={!cell && highlightEmpty ? { backgroundColor: emptyCellColor } : undefined}
+                          onClick={(event) => selectCell(rowIndex, columnIndex, event)}
+                          onDoubleClick={() => !isLocked && openEditModal(row, sb, cell)}
+                          style={cssStyle(formatted, !cell && highlightEmpty ? emptyCellColor : undefined)}
                           className={`px-2 py-1.5 text-center border-r border-school-line/70 transition-colors relative ${
-                            isLocked
-                              ? "cursor-default"
-                              : "cursor-pointer hover:bg-school-yellow/25"
-                          }`}
+                            "cursor-cell hover:bg-school-yellow/25"
+                          } ${selected ? "outline outline-2 -outline-offset-2 outline-school-yellow" : rowSelected || columnSelected ? "ring-1 ring-inset ring-school-yellow/60" : ""}`}
                         >
                           {!cell ? (
-                            <span className={emptyDashClass}>—</span>
+                            <span className={emptyDashClass} style={{ color: formatted.text_color }}>—</span>
                           ) : cell.is_tu ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-extrabold text-[11px]">
+                            <span style={{ backgroundColor: formatted.background_color ? "transparent" : undefined, color: formatted.text_color, fontWeight: formatted.bold === false ? 400 : undefined }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-extrabold text-[11px]">
                               TU
                               {cell.source_type === "MANUAL" && (
                                 <span className="w-1.5 h-1.5 rounded-full bg-school-navy" />
                               )}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 font-mono font-bold text-school-navy tabular-nums">
+                            <span style={{ color: formatted.text_color, fontWeight: formatted.bold === false ? 400 : undefined }}
+                              className="inline-flex items-center gap-1 font-mono font-bold text-school-navy tabular-nums">
                               <span>{cell.display_value}</span>
                               {cell.source_type === "MANUAL" && (
                                 <span
@@ -632,4 +952,5 @@ export default function RecapPage({
         )}
     </div>
   );
+  return fullscreen ? createPortal(pageContent, document.body) : pageContent;
 }

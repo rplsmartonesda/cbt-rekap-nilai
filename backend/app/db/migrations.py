@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.db.connection import open_db
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 MIGRATION_V1_SQL = """
 -- 1. Sesi / Event Ujian (mis. "PAS Ganjil 26/27")
@@ -198,6 +198,35 @@ CREATE INDEX IF NOT EXISTS idx_export_logs_session
 """
 
 
+MIGRATION_V5_SQL = """
+CREATE TABLE IF NOT EXISTS recap_row_styles (
+    session_id INTEGER NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    background_color TEXT,
+    text_color TEXT,
+    bold INTEGER,
+    PRIMARY KEY (session_id, student_id)
+);
+CREATE TABLE IF NOT EXISTS recap_column_styles (
+    session_id INTEGER NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+    subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+    background_color TEXT,
+    text_color TEXT,
+    bold INTEGER,
+    PRIMARY KEY (session_id, subject_id)
+);
+CREATE TABLE IF NOT EXISTS recap_cell_styles (
+    session_id INTEGER NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+    background_color TEXT,
+    text_color TEXT,
+    bold INTEGER,
+    PRIMARY KEY (session_id, student_id, subject_id)
+);
+"""
+
+
 def get_schema_version(conn: sqlite3.Connection) -> int:
     """Return the current SQLite PRAGMA user_version."""
     row = conn.execute("PRAGMA user_version;").fetchone()
@@ -238,6 +267,13 @@ def run_migrations(conn: sqlite3.Connection) -> int:
         conn.execute("PRAGMA user_version = 4;")
         conn.commit()
         current = 4
+
+    if current < 5:
+        conn.executescript(MIGRATION_V5_SQL)
+        conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA user_version = 5;")
+        conn.commit()
+        current = 5
 
     return current
 

@@ -24,6 +24,7 @@ from app.services.conversion import (
 )
 from app.services.normalization import VALID_GRADES
 from app.services.preferences_service import hex_to_openpyxl_rgb
+from app.services.recap_styles import apply_excel_style, effective_style, load_grade_styles
 
 ExportMode = Literal["CONVERTED", "REAL", "BOTH"]
 ScoreCell = tuple[int | float | str | None, str | None, bool, bool]
@@ -433,6 +434,7 @@ def export_session_xlsx(
 
     # Preload students & subjects per grade
     grade_data: dict[str, tuple[list[sqlite3.Row], list[sqlite3.Row]]] = {}
+    grade_styles: dict[str, dict[str, dict]] = {}
     for g in selected_grades:
         students = conn.execute(
             """
@@ -453,6 +455,7 @@ def export_session_xlsx(
             (session_id, g),
         ).fetchall()
         grade_data[g] = (students, subjects)
+        grade_styles[g] = load_grade_styles(conn, session_id, g)
 
     # Plan sheets to generate
     sheet_plan: list[tuple[str, str, Literal["CONVERTED", "REAL"]]] = []
@@ -509,6 +512,19 @@ def export_session_xlsx(
                 ws, students=students, subjects=subjects, score_matrix=matrix,
                 highlight_tu=highlight_tu, empty_cell_fill=empty_cell_fill,
             )
+        styles = grade_styles[grade]
+        for offset, subject in enumerate(subjects, start=5):
+            apply_excel_style(ws.cell(2, offset), effective_style(styles, None, int(subject["id"])))
+        for row_index, student in enumerate(students, start=3):
+            student_id = int(student["id"])
+            row_style = effective_style(styles, student_id, None)
+            for column in range(1, 5):
+                apply_excel_style(ws.cell(row_index, column), row_style)
+            for column, subject in enumerate(subjects, start=5):
+                apply_excel_style(
+                    ws.cell(row_index, column),
+                    effective_style(styles, student_id, int(subject["id"])),
+                )
         sheet_names.append(sheet_title)
 
     buf = BytesIO()

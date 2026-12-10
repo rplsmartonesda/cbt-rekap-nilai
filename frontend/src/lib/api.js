@@ -233,6 +233,18 @@ export const manualEditScore = (sessionId, payload) =>
     body: JSON.stringify(payload),
   });
 
+export const saveRecapStyles = (sessionId, payload) =>
+  requestJson(`/api/sessions/${sessionId}/recap/styles`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+
+export const moveRecapRows = (sessionId, payload) =>
+  requestJson(`/api/sessions/${sessionId}/recap/rows/move`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
 // ---------------------------------------------------------------------------
 // Conversions
 // ---------------------------------------------------------------------------

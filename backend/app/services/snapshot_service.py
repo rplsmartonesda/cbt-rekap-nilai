@@ -11,7 +11,7 @@ from typing import Any
 
 from app.db.connection import transaction
 
-SNAPSHOT_PAYLOAD_VERSION = 1
+SNAPSHOT_PAYLOAD_VERSION = 2
 
 
 @dataclass(slots=True)
@@ -48,7 +48,7 @@ def create_snapshot(
 ) -> int:
     """Capture a gzip-compressed JSON snapshot of a session's working state.
 
-    Captures `students`, `subjects`, `subject_aliases`, `scores`, and `conversion_rules`.
+    Captures `students`, `subjects`, `subject_aliases`, `scores`, conversion rules, and recap formatting.
     Pass `commit=False` when calling inside an outer `transaction(conn)` block.
     """
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -87,6 +87,15 @@ def create_snapshot(
                 (session_id,),
             ).fetchall()
         ),
+        "recap_row_styles": _rows_to_dicts(conn.execute(
+            "SELECT * FROM recap_row_styles WHERE session_id = ? ORDER BY student_id", (session_id,)
+        ).fetchall()),
+        "recap_column_styles": _rows_to_dicts(conn.execute(
+            "SELECT * FROM recap_column_styles WHERE session_id = ? ORDER BY subject_id", (session_id,)
+        ).fetchall()),
+        "recap_cell_styles": _rows_to_dicts(conn.execute(
+            "SELECT * FROM recap_cell_styles WHERE session_id = ? ORDER BY student_id, subject_id", (session_id,)
+        ).fetchall()),
     }
 
     compressed = gzip.compress(
@@ -170,6 +179,9 @@ def restore_snapshot(
     restored_aliases: list[dict[str, Any]] = payload.get("subject_aliases", [])
     restored_scores: list[dict[str, Any]] = payload.get("scores", [])
     snapshot_rules: list[dict[str, Any]] = payload.get("conversion_rules", [])
+    restored_style_rows = {table: payload.get(table, []) for table in (
+        "recap_row_styles", "recap_column_styles", "recap_cell_styles"
+    )}
 
     restored_subject_ids = {int(s["id"]) for s in restored_subjects}
 
@@ -318,6 +330,19 @@ def restore_snapshot(
                     sc["updated_at"],
                 ),
             )
+
+        # Recreate saved presentation after students and subjects regain their original IDs.
+        for table, rows in restored_style_rows.items():
+            columns = ("session_id", "student_id", "subject_id", "background_color", "text_color", "bold")
+            if table == "recap_row_styles":
+                columns = tuple(column for column in columns if column != "subject_id")
+            elif table == "recap_column_styles":
+                columns = tuple(column for column in columns if column != "student_id")
+            for style in rows:
+                conn.execute(
+                    f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
+                    tuple(style[column] for column in columns),
+                )
 
         # 8. Re-insert protected conversion_rules
         for rule in rules_to_write:

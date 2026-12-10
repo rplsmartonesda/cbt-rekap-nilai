@@ -154,6 +154,29 @@ class ManualScoreResponse(BaseModel):
     source_type: str | None
 
 
+class RecapCellTarget(BaseModel):
+    student_id: int
+    subject_id: int
+
+
+class RecapStyleRequest(BaseModel):
+    grade_level: GradeLevel
+    scope: Literal["CELL", "ROW", "COLUMN"]
+    student_ids: list[int] = Field(default_factory=list, max_length=2000)
+    subject_ids: list[int] = Field(default_factory=list, max_length=200)
+    cells: list[RecapCellTarget] = Field(default_factory=list, max_length=5000)
+    background_color: str | None = None
+    text_color: str | None = None
+    bold: bool | None = None
+    clear: bool = False
+
+
+class RecapMoveRowsRequest(BaseModel):
+    grade_level: GradeLevel
+    student_ids: list[int] = Field(..., min_length=1, max_length=2000)
+    direction: Literal["UP", "DOWN"]
+
+
 # ---------------------------------------------------------------------------
 # Conversions
 # ---------------------------------------------------------------------------

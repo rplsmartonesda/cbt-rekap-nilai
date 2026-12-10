@@ -64,6 +64,9 @@ def test_migrations_idempotent_and_tables_exist(db_conn: sqlite3.Connection) -> 
         "scores",
         "conversion_rules",
         "export_logs",
+        "recap_row_styles",
+        "recap_column_styles",
+        "recap_cell_styles",
     }
     assert expected.issubset(tables)
 

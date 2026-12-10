@@ -15,6 +15,8 @@ from app.schemas.api import (
     GradeLevel,
     ManualScoreRequest,
     ManualScoreResponse,
+    RecapMoveRowsRequest,
+    RecapStyleRequest,
     RecapViewMode,
 )
 from app.services.conversion import (
@@ -24,6 +26,8 @@ from app.services.conversion import (
     resolve_effective_rule,
 )
 from app.services.normalization import decimal_to_clean_str, parse_decimal_value
+from app.services.preferences_service import validate_hex_color
+from app.services.recap_styles import STYLE_FIELDS, load_grade_styles
 
 router = APIRouter(prefix="/api/sessions/{session_id}", tags=["recap"])
 
@@ -207,7 +211,130 @@ def get_grade_recap(
         "filtered_students": len(rows_out),
         "subjects": subjects_out,
         "rows": rows_out,
+        "formatting": load_grade_styles(conn, session_id, grade_level),
     }
+
+
+@router.put("/recap/styles")
+def update_recap_styles(
+    session_id: int,
+    body: RecapStyleRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict[str, int | bool]:
+    ensure_session_unlocked(conn, session_id)
+    provided = set(body.model_fields_set) & set(STYLE_FIELDS)
+    if not body.clear and not provided:
+        raise HTTPException(status_code=400, detail="Pilih warna, tebal huruf, atau hapus format.")
+    updates: dict[str, str | bool | None] = {}
+    for key in provided:
+        value = getattr(body, key)
+        if key.endswith("_color") and value is not None:
+            try:
+                value = validate_hex_color(value)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        updates[key] = value
+
+    if body.scope == "ROW":
+        targets = [(sid, None) for sid in dict.fromkeys(body.student_ids)]
+        table, key_columns = "recap_row_styles", ("student_id",)
+    elif body.scope == "COLUMN":
+        targets = [(None, sid) for sid in dict.fromkeys(body.subject_ids)]
+        table, key_columns = "recap_column_styles", ("subject_id",)
+    else:
+        targets = list(dict.fromkeys((cell.student_id, cell.subject_id) for cell in body.cells))
+        table, key_columns = "recap_cell_styles", ("student_id", "subject_id")
+    if not targets:
+        raise HTTPException(status_code=400, detail="Pilih minimal satu sel, baris, atau kolom.")
+
+    student_ids = {sid for sid, _ in targets if sid is not None}
+    subject_ids = {sid for _, sid in targets if sid is not None}
+    if student_ids:
+        placeholders = ",".join("?" for _ in student_ids)
+        valid = {
+            int(row[0]) for row in conn.execute(
+                f"SELECT id FROM students WHERE session_id = ? AND grade_level = ? AND id IN ({placeholders})",
+                (session_id, body.grade_level, *student_ids),
+            ).fetchall()
+        }
+        if valid != student_ids:
+            raise HTTPException(status_code=400, detail="Ada siswa yang tidak sesuai dengan tingkat aktif.")
+    if subject_ids:
+        placeholders = ",".join("?" for _ in subject_ids)
+        valid = {
+            int(row[0]) for row in conn.execute(
+                f"SELECT id FROM subjects WHERE session_id = ? AND grade_level = ? AND id IN ({placeholders})",
+                (session_id, body.grade_level, *subject_ids),
+            ).fetchall()
+        }
+        if valid != subject_ids:
+            raise HTTPException(status_code=400, detail="Ada mapel yang tidak sesuai dengan tingkat aktif.")
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    key_sql = " AND ".join(f"{column} = ?" for column in key_columns)
+    with transaction(conn):
+        for student_id, subject_id in targets:
+            keys = tuple(value for value in (student_id, subject_id) if value is not None)
+            if body.clear:
+                conn.execute(
+                    f"DELETE FROM {table} WHERE session_id = ? AND {key_sql}",
+                    (session_id, *keys),
+                )
+                continue
+            existing = conn.execute(
+                f"SELECT {', '.join(STYLE_FIELDS)} FROM {table} WHERE session_id = ? AND {key_sql}",
+                (session_id, *keys),
+            ).fetchone()
+            merged = {field: existing[field] if existing is not None else None for field in STYLE_FIELDS}
+            merged.update(updates)
+            if all(value is None for value in merged.values()):
+                conn.execute(f"DELETE FROM {table} WHERE session_id = ? AND {key_sql}", (session_id, *keys))
+                continue
+            columns = ("session_id", *key_columns, *STYLE_FIELDS)
+            values = (session_id, *keys, *(int(merged[field]) if field == "bold" and merged[field] is not None else merged[field] for field in STYLE_FIELDS))
+            conn.execute(
+                f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)}) "
+                f"ON CONFLICT ({', '.join(('session_id', *key_columns))}) DO UPDATE SET "
+                + ", ".join(f"{field} = excluded.{field}" for field in STYLE_FIELDS),
+                values,
+            )
+        conn.execute("UPDATE exam_sessions SET updated_at = ? WHERE id = ?", (now, session_id))
+    return {"saved": True, "count": len(targets)}
+
+
+@router.post("/recap/rows/move")
+def move_recap_rows(
+    session_id: int,
+    body: RecapMoveRowsRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict[str, int | bool]:
+    ensure_session_unlocked(conn, session_id)
+    ordered = [
+        int(row[0]) for row in conn.execute(
+            "SELECT id FROM students WHERE session_id = ? AND grade_level = ? ORDER BY sort_order, id",
+            (session_id, body.grade_level),
+        ).fetchall()
+    ]
+    selected = set(body.student_ids)
+    if not selected.issubset(set(ordered)):
+        raise HTTPException(status_code=400, detail="Ada siswa yang tidak sesuai dengan tingkat aktif.")
+    before = ordered.copy()
+    indices = range(1, len(ordered)) if body.direction == "UP" else range(len(ordered) - 2, -1, -1)
+    for index in indices:
+        if body.direction == "UP" and ordered[index] in selected and ordered[index - 1] not in selected:
+            ordered[index - 1], ordered[index] = ordered[index], ordered[index - 1]
+        elif body.direction == "DOWN" and ordered[index] in selected and ordered[index + 1] not in selected:
+            ordered[index], ordered[index + 1] = ordered[index + 1], ordered[index]
+    if ordered == before:
+        return {"moved": False, "count": 0}
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with transaction(conn):
+        conn.executemany(
+            "UPDATE students SET sort_order = ? WHERE id = ? AND session_id = ?",
+            [(index, student_id, session_id) for index, student_id in enumerate(ordered, start=1)],
+        )
+        conn.execute("UPDATE exam_sessions SET updated_at = ? WHERE id = ?", (now, session_id))
+    return {"moved": True, "count": len(selected)}
 
 
 @router.patch("/scores/manual", response_model=ManualScoreResponse)
