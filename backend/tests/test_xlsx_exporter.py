@@ -101,7 +101,7 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
     )
 
     # 1. Mode CONVERTED (3 sheets)
-    res_conv = export_session_xlsx(db_conn, session_id, export_mode="CONVERTED")
+    res_conv = export_session_xlsx(db_conn, session_id, export_mode="CONVERTED", highlight_tu=True)
     assert res_conv.sheet_names == ["KELAS X", "KELAS XI", "KELAS XII"]
 
     wb = openpyxl.load_workbook(BytesIO(res_conv.content))
@@ -120,6 +120,20 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
     assert ws_x["E4"].value == "TU"
     assert ws_x["E4"].fill.start_color.rgb.endswith("FFF1F2")
     assert ws_x["F4"].value is None  # BUDI TPM does not take PPLG -> empty, NOT TU!
+    template = openpyxl.load_workbook(
+        Path(__file__).resolve().parents[1] / "app" / "assets" / "school_master_style.xlsx"
+    )
+    assert str(ws_x["A1"].font) == str(template["KELAS X"]["A1"].font)
+    assert str(ws_x["A1"].border) == str(template["KELAS X"]["A1"].border)
+    assert ws_x.column_dimensions["C"].width == template["KELAS X"].column_dimensions["C"].width
+    assert ws_x.row_dimensions[2].height == template["KELAS X"].row_dimensions[2].height
+    assert all(
+        cell.value is None
+        for sheet in template
+        for row in sheet.iter_rows(min_row=3)
+        for cell in row
+    )
+    template.close()
 
     # Edge-case: KELAS XI has 0 subjects -> must NOT have invalid merge, freeze_panes == C3
     ws_xi = wb["KELAS XI"]

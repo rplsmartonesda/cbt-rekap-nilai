@@ -1,24 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, Edit3, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
-import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
 import LockedBanner from "../components/LockedBanner";
 import { getGradeRecap, manualEditScore } from "../lib/api";
+import { isDarkHexColor } from "../lib/colors";
 
 const GRADES = ["X", "XI", "XII"];
 
 export default function RecapPage({
   activeSession,
   overview,
+  displayPrefs = null,
   isActive = true,
   dataVersion = 0,
   onRefreshAll,
   onUnlockSession,
   onGoToConversion,
+  onGoToDisplaySettings,
   onNotify,
 }) {
   const isLocked = Boolean(activeSession?.is_locked);
+  const highlightEmpty = Boolean(displayPrefs?.highlight_empty_cells);
+  const emptyCellColor = displayPrefs?.empty_cell_color || "#F1F5F9";
+  const emptyDashClass =
+    highlightEmpty && isDarkHexColor(emptyCellColor)
+      ? "text-white/55 select-none"
+      : "text-school-muted/40 select-none";
   const [grade, setGrade] = useState("X");
   const [viewMode, setViewMode] = useState("CONVERTED"); // CONVERTED | REAL
   const [classFilter, setClassFilter] = useState("");
@@ -148,13 +156,13 @@ export default function RecapPage({
       {/* Header & Grade Segmented Tabs */}
       <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
-            Tabel <Highlight>Rekap</Highlight> Nilai
+          <h1 className="text-[clamp(1.6rem,2.6vw,2.15rem)] font-extrabold leading-tight tracking-[-0.03em] text-school-navy">
+            Rekap Nilai
           </h1>
           <p className="mt-2 text-sm text-school-muted">
             {isLocked
               ? "Mode Arsip Read-Only: Anda tetap dapat memfilter, mencari siswa, dan melihat perbandingan Nilai Real & Konversi."
-              : "Klik sel mana pun untuk edit manual. Arahkan kursor ke angka untuk melihat Nilai Real & status sumbernya."}
+              : "Cari siswa atau pilih kelas. Klik sel nilai untuk memperbaikinya."}
           </p>
         </div>
 
@@ -299,8 +307,26 @@ export default function RecapPage({
           Tidak Ujian (ada di CBT, nilai kosong)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="font-mono text-school-muted/60">—</span>
-          Kosong (bukan mapel / beda jurusan)
+          {highlightEmpty ? (
+            <span
+              className="w-4 h-4 rounded border border-black/15 inline-grid place-items-center font-mono text-[10px]"
+              style={{ backgroundColor: emptyCellColor }}
+            >
+              <span className={emptyDashClass}>—</span>
+            </span>
+          ) : (
+            <span className="font-mono text-school-muted/60">—</span>
+          )}
+          <span>Kosong (bukan mapel / beda jurusan)</span>
+          {onGoToDisplaySettings && (
+            <button
+              type="button"
+              onClick={onGoToDisplaySettings}
+              className="underline decoration-school-navy/40 underline-offset-2 text-school-navy font-extrabold hover:text-school-navy-2"
+            >
+              {highlightEmpty ? "Ubah warna" : "Warnai"}
+            </button>
+          )}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-school-yellow ring-1 ring-school-navy" />
@@ -386,6 +412,7 @@ export default function RecapPage({
                           key={sb.id}
                           title={tooltip}
                           onClick={() => !isLocked && openEditModal(row, sb, cell)}
+                          style={!cell && highlightEmpty ? { backgroundColor: emptyCellColor } : undefined}
                           className={`px-2 py-1.5 text-center border-r border-school-line/70 transition-colors relative ${
                             isLocked
                               ? "cursor-default"
@@ -393,7 +420,7 @@ export default function RecapPage({
                           }`}
                         >
                           {!cell ? (
-                            <span className="text-school-muted/35 select-none">—</span>
+                            <span className={emptyDashClass}>—</span>
                           ) : cell.is_tu ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-extrabold text-[11px]">
                               TU

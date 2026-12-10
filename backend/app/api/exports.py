@@ -8,15 +8,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.deps import ensure_session_exists, get_db
+from app.config import get_data_dir
 from app.schemas.api import (
     ExportHistoryResponse,
     ExportLogOut,
     ExportRequest,
     ExportSavedResponse,
 )
+from app.services.preferences_service import load_display_preferences, validate_hex_color
 from app.services.xlsx_exporter import export_session_xlsx
 
 router = APIRouter(prefix="/api/sessions/{session_id}", tags=["exports"])
@@ -118,15 +120,32 @@ def list_export_history(
 def export_xlsx(
     session_id: int,
     body: ExportRequest,
+    request: Request,
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Response | ExportSavedResponse:
     ensure_session_exists(conn, session_id)
+    prefs_dir = getattr(request.app.state, "lan_data_dir", None) or get_data_dir()
+    saved_prefs = load_display_preferences(prefs_dir)
+    use_empty_highlight = (
+        saved_prefs.highlight_empty_cells
+        if body.highlight_empty_cells is None
+        else bool(body.highlight_empty_cells)
+    )
+    resolved_empty_color: str | None = None
+    if use_empty_highlight:
+        resolved_empty_color = (
+            validate_hex_color(body.empty_cell_color)
+            if body.empty_cell_color
+            else saved_prefs.empty_cell_color
+        )
+
     res = export_session_xlsx(
         conn,
         session_id,
         export_mode=body.export_mode,
         grades=list(body.grades),
         highlight_tu=body.highlight_tu,
+        empty_cell_color=resolved_empty_color,
         output_path=body.save_to_path,
     )
 

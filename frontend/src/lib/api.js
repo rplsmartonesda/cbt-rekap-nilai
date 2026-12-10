@@ -58,6 +58,12 @@ async function requestJson(path, options = {}) {
 // ---------------------------------------------------------------------------
 export const getSystemInfo = () => requestJson("/api/system/info");
 export const getSystemHealth = () => requestJson("/api/system/health");
+export const getDisplayPreferences = () => requestJson("/api/system/preferences");
+export const updateDisplayPreferences = (payload) =>
+  requestJson("/api/system/preferences", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
 export const checkForUpdates = () => requestJson("/api/system/updates/check");
 export const installUpdate = (payload) =>
   requestJson("/api/system/updates/install", {
@@ -280,8 +286,18 @@ function extractFilenameFromDisposition(headerVal, fallback) {
   return fallback;
 }
 
-export async function exportSessionExcel(sessionId, { export_mode, grades, highlight_tu, suggestedName }) {
+export async function exportSessionExcel(
+  sessionId,
+  { export_mode, grades, highlight_tu, highlight_empty_cells, empty_cell_color, suggestedName },
+) {
   const defaultFilename = suggestedName || "DAFTAR_NILAI_CBT.xlsx";
+  const bodyPayload = {
+    export_mode,
+    grades,
+    highlight_tu,
+    ...(highlight_empty_cells !== undefined ? { highlight_empty_cells } : {}),
+    ...(empty_cell_color !== undefined ? { empty_cell_color } : {}),
+  };
 
   // 1. Desktop mode (PyWebView bridge for Milestone 5)
   const pyApi = typeof window !== "undefined" ? window.pywebview?.api : null;
@@ -293,9 +309,7 @@ export async function exportSessionExcel(sessionId, { export_mode, grades, highl
     const saved = await requestJson(`/api/sessions/${sessionId}/export`, {
       method: "POST",
       body: JSON.stringify({
-        export_mode,
-        grades,
-        highlight_tu,
+        ...bodyPayload,
         save_to_path: selectedPath,
       }),
     });
@@ -309,7 +323,7 @@ export async function exportSessionExcel(sessionId, { export_mode, grades, highl
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ export_mode, grades, highlight_tu }),
+      body: JSON.stringify(bodyPayload),
     });
   } catch {
     throw new ApiError("Backend lokal tidak dapat dihubungi saat export Excel.", 0);

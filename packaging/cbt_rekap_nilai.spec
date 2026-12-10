@@ -37,6 +37,7 @@ APP_VERSION = _read_app_version()
 
 datas = [
     (str(STATIC_DIR), "static"),
+    (str(BACKEND_DIR / "app" / "assets" / "school_master_style.xlsx"), "app/assets"),
 ]
 binaries = []
 

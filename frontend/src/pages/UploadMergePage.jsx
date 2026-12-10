@@ -9,7 +9,6 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
-import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
 import LockedBanner from "../components/LockedBanner";
 import { commitCbtUpload, previewCbtUpload, repreviewCbtStaged } from "../lib/api";
@@ -221,15 +220,15 @@ export default function UploadMergePage({
   };
 
   return (
-    <div className="space-y-8 animate-view-enter">
+    <div className="space-y-6 animate-view-enter">
       {/* Hero */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
-            Upload & <Highlight>Smart Merge</Highlight> CBT
+          <h1 className="text-[clamp(1.6rem,2.6vw,2.15rem)] font-extrabold leading-tight tracking-[-0.03em] text-school-navy">
+            Unggah Nilai CBT
           </h1>
-          <p className="mt-2.5 max-w-[64ch] text-sm sm:text-base leading-relaxed text-school-muted">
-            Unggah banyak file <code className="font-mono text-xs bg-school-navy/[0.07] px-1.5 py-0.5 rounded">.xls</code> CBT sekaligus (kelas X, XI, XII berbeda mapel). Sistem otomatis mendeteksi tingkat, mapel, susulan, serta memproteksi nilai lama agar tidak tertimpa <code className="font-mono text-xs">TU</code>.
+          <p className="mt-1.5 max-w-[64ch] text-sm leading-relaxed text-school-muted">
+            Pilih file .xls hasil CBT. Periksa pratinjau tingkat, mapel, dan perubahan nilai sebelum menyimpan.
           </p>
         </div>
       </section>
@@ -241,12 +240,8 @@ export default function UploadMergePage({
         detail="Upload dan merge file .xls CBT dinonaktifkan sementara sesi terkunci. Buka kunci sesi terlebih dahulu jika ada ujian susulan atau revisi."
       />
 
-      {/* Navy + Signature Yellow Backing Dropzone */}
+      {/* File selection is the primary action on this page. */}
       <div className={`relative ${isLocked ? "opacity-55 pointer-events-none select-none" : ""}`}>
-        <div
-          aria-hidden
-          className="hidden sm:block pointer-events-none absolute -top-2.5 -right-2.5 sm:-top-3 sm:-right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
-        />
         <section
           role="button"
           tabIndex={0}
@@ -282,8 +277,8 @@ export default function UploadMergePage({
               handleFilesSelected(e.dataTransfer?.files);
             }
           }}
-          className={`relative rounded-[24px] bg-school-navy text-white p-5 sm:p-7 shadow-[0_24px_48px_-24px_rgba(11,27,51,0.58)] cursor-pointer transition-all ${
-            isDragging ? "ring-4 ring-school-yellow/60 bg-school-navy-2" : "hover:bg-school-navy-2/95"
+          className={`relative rounded-2xl border border-school-line bg-white p-4 text-school-navy cursor-pointer transition-colors sm:p-6 ${
+            isDragging ? "border-school-yellow bg-school-yellow-tint" : "hover:border-school-navy/35"
           }`}
         >
           <input
@@ -299,8 +294,8 @@ export default function UploadMergePage({
           />
 
           <div
-            className={`flex flex-col items-center justify-between gap-5 sm:flex-row rounded-2xl border-2 border-dashed p-4 sm:p-5 transition-colors ${
-              isDragging ? "border-school-yellow bg-school-yellow/10" : "border-white/20"
+            className={`flex flex-col items-start justify-between gap-5 rounded-xl border-2 border-dashed p-4 transition-colors sm:flex-row sm:items-center sm:p-5 ${
+              isDragging ? "border-school-yellow bg-white" : "border-school-line bg-school-paper/45"
             }`}
           >
             <div className="flex items-start gap-4">
@@ -310,14 +305,13 @@ export default function UploadMergePage({
               <div>
                 <h2 className="text-lg sm:text-xl font-extrabold leading-tight">
                   {loadingPreview
-                    ? "Menganalisis & mensimulasikan merge..."
+                    ? "Membaca file dan menyiapkan pratinjau..."
                     : isDragging
-                      ? "Lepaskan file .xls CBT di sini!"
-                      : "Seret & Lepas Multi-File .xls CBT di Sini"}
+                      ? "Lepaskan file di sini"
+                      : "Seret file .xls ke sini"}
                 </h2>
-                <p className="mt-1 text-sm text-white/75">
-                  Tarik langsung dari Windows Explorer atau klik area ini. Mendukung multi-file{" "}
-                  <code className="font-mono text-school-yellow">.xls</code> All in One CBT sekaligus (100% dry-run sebelum Simpan).
+                <p className="mt-1 text-sm text-school-muted">
+                  Bisa memilih beberapa file sekaligus. Hasilnya ditampilkan untuk diperiksa sebelum disimpan.
                 </p>
               </div>
             </div>

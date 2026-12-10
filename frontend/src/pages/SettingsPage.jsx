@@ -13,19 +13,31 @@ import {
   Info,
   LogOut,
   PackageSearch,
+  Palette,
   QrCode,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Wifi,
   WifiOff,
 } from "lucide-react";
-import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
 import SessionsPage from "./SessionsPage";
 import ConversionPage from "./ConversionPage";
-import { getLanConfig, installUpdate, updateLanConfig } from "../lib/api";
+import {
+  getLanConfig,
+  installUpdate,
+  updateDisplayPreferences,
+  updateLanConfig,
+} from "../lib/api";
+import {
+  DEFAULT_DISPLAY_PREFS,
+  EMPTY_CELL_COLOR_PRESETS,
+  isDarkHexColor,
+  normalizeHexColor,
+} from "../lib/colors";
 
 async function copyTextSafe(text) {
   if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
@@ -809,16 +821,375 @@ function AppUpdatesPanel({
   );
 }
 
+/**
+ * Inline Display & Cell Color Preferences panel rendered inside SettingsPage.
+ * Controls empty-cell highlighting across both the Recap Table UI and Exported Excel (.xlsx).
+ */
+function DisplaySettingsPanel({ displayPrefs, onDisplayPrefsChange, onNotify }) {
+  const [highlightEmpty, setHighlightEmpty] = useState(
+    Boolean(displayPrefs?.highlight_empty_cells),
+  );
+  const [color, setColor] = useState(
+    displayPrefs?.empty_cell_color || DEFAULT_DISPLAY_PREFS.empty_cell_color,
+  );
+  const [hexInput, setHexInput] = useState(
+    displayPrefs?.empty_cell_color || DEFAULT_DISPLAY_PREFS.empty_cell_color,
+  );
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setHighlightEmpty(Boolean(displayPrefs?.highlight_empty_cells));
+    const nextColor = displayPrefs?.empty_cell_color || DEFAULT_DISPLAY_PREFS.empty_cell_color;
+    setColor(nextColor);
+    setHexInput(nextColor);
+  }, [displayPrefs?.highlight_empty_cells, displayPrefs?.empty_cell_color]);
+
+  const normalizedHex = normalizeHexColor(hexInput);
+  const effectiveColor = normalizedHex || color;
+  const darkEmptyBg = highlightEmpty && isDarkHexColor(effectiveColor);
+
+  const isDirty =
+    highlightEmpty !== Boolean(displayPrefs?.highlight_empty_cells) ||
+    effectiveColor !== (displayPrefs?.empty_cell_color || DEFAULT_DISPLAY_PREFS.empty_cell_color);
+
+  const selectColor = (nextHex) => {
+    const norm = normalizeHexColor(nextHex);
+    if (!norm) return;
+    setColor(norm);
+    setHexInput(norm);
+    if (!highlightEmpty) {
+      setHighlightEmpty(true);
+    }
+  };
+
+  const handleHexInputChange = (val) => {
+    setHexInput(val);
+    const norm = normalizeHexColor(val);
+    if (norm) {
+      setColor(norm);
+    }
+  };
+
+  const handleSave = async (e) => {
+    e?.preventDefault();
+    const valid = normalizeHexColor(hexInput);
+    if (!valid) {
+      onNotify?.({
+        tone: "warning",
+        title: "Kode warna tidak valid",
+        message: "Gunakan format heksadesimal 6 digit seperti #FEF9C3 atau pilih dari palet.",
+      });
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await updateDisplayPreferences({
+        highlight_empty_cells: highlightEmpty,
+        empty_cell_color: valid,
+      });
+      onDisplayPrefsChange?.(saved);
+      onNotify?.({
+        tone: "success",
+        title: "Pengaturan warna sel kosong disimpan",
+        message: saved.highlight_empty_cells
+          ? `Sel kosong kini ditandai warna ${saved.empty_cell_color} di Tabel Rekap & Export Excel (.xlsx).`
+          : "Warna sel kosong di Excel kembali mengikuti acuan; tabel rekap tampil tanpa warna tambahan.",
+      });
+    } catch (err) {
+      onNotify?.({
+        tone: "error",
+        title: "Gagal menyimpan pengaturan tampilan",
+        message: err.message,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = async () => {
+    setSaving(true);
+    try {
+      const saved = await updateDisplayPreferences(DEFAULT_DISPLAY_PREFS);
+      onDisplayPrefsChange?.(saved);
+      onNotify?.({
+        tone: "info",
+        title: "Pengaturan tampilan dikembalikan ke default",
+      });
+    } catch (err) {
+      onNotify?.({
+        tone: "error",
+        title: "Gagal mereset pengaturan tampilan",
+        message: err.message,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl sm:text-2xl font-extrabold tracking-[-0.02em] text-school-navy">
+          Tampilan &amp; Warna Sel
+        </h2>
+        <p className="mt-1 text-xs sm:text-sm text-school-muted">
+          Pilih warna untuk sel tanpa nilai (siswa tidak mengikuti mapel / beda jurusan). Jika dimatikan, Excel memakai warna dari file acuan dan tabel rekap tampil tanpa warna tambahan.
+        </p>
+      </div>
+
+      <form onSubmit={handleSave} className="grid gap-6 xl:grid-cols-12 items-start">
+        {/* Left: Toggle & Color Picker */}
+        <section className="xl:col-span-7 p-5 sm:p-6 bg-white border rounded-2xl border-school-line space-y-5">
+          {/* Enable Toggle */}
+          <label className="flex items-start justify-between gap-4 p-4 rounded-2xl border-2 border-school-line bg-school-paper/60 cursor-pointer">
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold text-school-navy flex items-center gap-2">
+                <Palette className="w-4 h-4 shrink-0" strokeWidth={2.4} />
+                <span>Ganti Warna Sel Kosong (Tidak Ada Nilai)</span>
+              </p>
+              <p className="mt-1 text-xs text-school-muted leading-relaxed">
+                Memberi warna latar pada sel yang tidak memiliki nilai (bukan{" "}
+                <code className="font-mono font-bold text-rose-700">TU</code>). Isi sel di Excel tetap kosong agar rumus{" "}
+                <code className="font-mono">AVERAGE</code>/<code className="font-mono">COUNT</code> tetap akurat.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={highlightEmpty}
+              disabled={saving}
+              onChange={(e) => setHighlightEmpty(e.target.checked)}
+              className="mt-1 w-5 h-5 accent-school-navy rounded shrink-0 cursor-pointer"
+            />
+          </label>
+
+          {/* Preset Swatches */}
+          <div className={`space-y-3 transition-opacity ${highlightEmpty ? "" : "opacity-65"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.07em] text-school-muted">
+                Pilihan Warna Cepat (Ramah Cetak &amp; Excel)
+              </p>
+              <span className="font-mono text-xs font-bold text-school-navy">
+                {effectiveColor}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {EMPTY_CELL_COLOR_PRESETS.map((preset) => {
+                const selected = effectiveColor === preset.hex;
+                return (
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    onClick={() => selectColor(preset.hex)}
+                    className={`flex items-center gap-2.5 p-2.5 min-h-[44px] rounded-xl border-2 text-left transition-all ${
+                      selected
+                        ? "border-school-navy bg-school-yellow-tint/45 shadow-sm"
+                        : "border-school-line bg-white hover:border-school-navy/40"
+                    }`}
+                  >
+                    <span
+                      className="w-6 h-6 rounded-lg border border-black/15 shrink-0 grid place-items-center"
+                      style={{ backgroundColor: preset.hex }}
+                    >
+                      {selected && (
+                        <Check
+                          className={`w-3.5 h-3.5 ${
+                            isDarkHexColor(preset.hex) ? "text-white" : "text-school-navy"
+                          }`}
+                          strokeWidth={3}
+                        />
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[11px] font-extrabold text-school-navy leading-tight truncate">
+                        {preset.label}
+                      </span>
+                      <span className="block font-mono text-[10px] text-school-muted">
+                        {preset.hex}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Custom Color Picker + Hex Input */}
+          <div className="pt-4 border-t border-school-line space-y-2.5">
+            <label className="block text-[11px] font-extrabold uppercase tracking-[0.07em] text-school-muted">
+              Atau Pilih Warna Bebas (Custom)
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2.5 px-3 py-2 min-h-[44px] rounded-xl border-2 border-school-line bg-white hover:border-school-navy/40 cursor-pointer">
+                <input
+                  type="color"
+                  aria-label="Pilih warna kustom sel kosong"
+                  value={effectiveColor}
+                  onChange={(e) => selectColor(e.target.value)}
+                  className="w-8 h-7 rounded cursor-pointer border-0 bg-transparent p-0"
+                />
+                <span className="text-xs font-extrabold text-school-navy">Pilih Warna</span>
+              </label>
+
+              <div className="flex-1 min-w-[140px] max-w-[200px]">
+                <input
+                  type="text"
+                  value={hexInput}
+                  onChange={(e) => handleHexInputChange(e.target.value)}
+                  placeholder="#F1F5F9"
+                  maxLength={7}
+                  className={`w-full px-3.5 py-2.5 min-h-[44px] font-mono text-sm font-bold uppercase rounded-xl border-2 bg-white text-school-navy focus:outline-none ${
+                    normalizedHex
+                      ? "border-school-line focus:border-school-yellow"
+                      : "border-rose-400 focus:border-rose-500"
+                  }`}
+                />
+              </div>
+            </div>
+            {!normalizedHex && (
+              <p className="text-xs font-bold text-rose-700">
+                Format kode warna tidak valid. Contoh yang benar: #FEF9C3
+              </p>
+            )}
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t border-school-line">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleReset}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] text-xs font-extrabold rounded-full border-2 border-school-line bg-white text-school-navy hover:border-school-navy/40 disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" strokeWidth={2.5} />
+              <span>Reset Default</span>
+            </button>
+
+            <PrimaryPill
+              type="submit"
+              loading={saving}
+              disabled={saving || !normalizedHex || !isDirty}
+              className="w-full sm:w-auto justify-center min-h-[44px]"
+            >
+              {saving ? "Menyimpan..." : "Simpan Pengaturan"}
+            </PrimaryPill>
+          </div>
+        </section>
+
+        {/* Right: Live Mini-Preview Card */}
+        <section className="xl:col-span-5 p-5 sm:p-6 bg-white border rounded-2xl border-school-line space-y-4">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.07em] text-school-muted">
+              Pratinjau Langsung
+            </p>
+            <h3 className="mt-0.5 text-base font-extrabold text-school-navy">
+              Contoh Tampilan Tabel &amp; Excel
+            </h3>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-school-line">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="bg-school-navy text-white">
+                  <th className="px-3 py-2.5 text-left font-extrabold border-r border-white/10">
+                    Nama Siswa
+                  </th>
+                  <th className="px-2.5 py-2.5 text-center font-extrabold border-r border-white/10">
+                    MTK
+                  </th>
+                  <th className="px-2.5 py-2.5 text-center font-extrabold border-r border-white/10">
+                    B. ING
+                  </th>
+                  <th className="px-2.5 py-2.5 text-center font-extrabold">
+                    KRISTEN
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-school-line bg-white">
+                <tr>
+                  <td className="px-3 py-2.5 font-bold text-school-navy border-r border-school-line">
+                    Ahmad Fauzi
+                  </td>
+                  <td className="px-2.5 py-2.5 text-center font-mono font-bold text-school-navy border-r border-school-line tabular-nums">
+                    86
+                  </td>
+                  <td className="px-2.5 py-2.5 text-center border-r border-school-line">
+                    <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-extrabold text-[11px]">
+                      TU
+                    </span>
+                  </td>
+                  <td
+                    className="px-2.5 py-2.5 text-center transition-colors"
+                    style={highlightEmpty ? { backgroundColor: effectiveColor } : undefined}
+                  >
+                    <span
+                      className={
+                        darkEmptyBg ? "text-white/55 select-none" : "text-school-muted/45 select-none"
+                      }
+                    >
+                      —
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-3 py-2.5 font-bold text-school-navy border-r border-school-line">
+                    Robert Stuart
+                  </td>
+                  <td className="px-2.5 py-2.5 text-center font-mono font-bold text-school-navy border-r border-school-line tabular-nums">
+                    90
+                  </td>
+                  <td
+                    className="px-2.5 py-2.5 text-center border-r border-school-line transition-colors"
+                    style={highlightEmpty ? { backgroundColor: effectiveColor } : undefined}
+                  >
+                    <span
+                      className={
+                        darkEmptyBg ? "text-white/55 select-none" : "text-school-muted/45 select-none"
+                      }
+                    >
+                      —
+                    </span>
+                  </td>
+                  <td className="px-2.5 py-2.5 text-center font-mono font-bold text-school-navy tabular-nums">
+                    85
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-school-paper border border-school-line text-xs text-school-muted space-y-1.5">
+            <p className="font-extrabold text-school-navy">Perbedaan status sel:</p>
+            <p>
+              • <strong className="text-school-navy">Angka</strong> — siswa mengikuti ujian dan memperoleh nilai.
+            </p>
+            <p>
+              • <strong className="text-rose-700">TU</strong> — siswa terdaftar di file CBT namun belum mengerjakan.
+            </p>
+            <p>
+              • <strong className="text-school-navy">Sel Kosong</strong> — siswa memang tidak mengikuti mapel tersebut (mis. beda jurusan / beda agama).{" "}
+              {highlightEmpty
+                ? `Akan diwarnai ${effectiveColor}.`
+                : "Tabel rekap tanpa warna tambahan; Excel mengikuti warna acuan."}
+            </p>
+          </div>
+        </section>
+      </form>
+    </div>
+  );
+}
+
 const SUB_MENUS = [
   { id: "sessions", label: "Sesi, Master & Mapel", shortLabel: "Sesi & Master", Icon: FolderKanban },
   { id: "conversion", label: "Aturan Konversi", shortLabel: "Konversi", Icon: SlidersHorizontal },
+  { id: "display", label: "Tampilan & Warna", shortLabel: "Tampilan", Icon: Palette },
   { id: "lan", label: "Akses LAN & PIN", shortLabel: "LAN & PIN", Icon: Wifi },
   { id: "app", label: "Aplikasi & Pembaruan", shortLabel: "Aplikasi", Icon: ShieldCheck },
 ];
 
 /**
  * Unified Settings Page combining Sessions/Master, Conversion Rules, LAN Access & PIN,
- * and App Info/Updates under a responsive sidebar (desktop) / horizontal pill bar (mobile/tablet).
+ * and App Info/Updates under one compact section navigation.
  */
 export default function SettingsPage({
   section = "sessions",
@@ -829,6 +1200,7 @@ export default function SettingsPage({
   activeSession,
   overview,
   systemInfo,
+  displayPrefs,
   updateInfo,
   checkingUpdate,
   lanClient,
@@ -836,6 +1208,7 @@ export default function SettingsPage({
   onRefreshAll,
   onOpenCreateSession,
   onRequestLockToggle,
+  onDisplayPrefsChange,
   onLanStatusChange,
   onLanLogout,
   onCheckUpdateNow,
@@ -847,24 +1220,22 @@ export default function SettingsPage({
   const isLanActive = isLanClient || Boolean(lanRunning);
 
   return (
-    <div className="space-y-6 animate-view-enter">
+    <div className="space-y-5 animate-view-enter">
       {/* Page Hero */}
       <section>
-        <h1 className="text-[clamp(1.75rem,3.4vw,2.6rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
-          <Highlight>Pengaturan</Highlight> Sistem
+        <h1 className="text-[clamp(1.6rem,2.6vw,2.15rem)] font-extrabold leading-tight tracking-[-0.03em] text-school-navy">
+          Pengaturan
         </h1>
-        <p className="mt-2 max-w-[66ch] text-xs sm:text-sm md:text-base leading-relaxed text-school-muted">
-          Kelola sesi ujian &amp; struktur mapel, rumus konversi nilai, akses jaringan LAN/Wi-Fi sekolah, serta pembaruan aplikasi dalam satu tempat.
+        <p className="mt-1.5 max-w-[66ch] text-sm leading-relaxed text-school-muted">
+          Kelola sesi, aturan nilai, tampilan, dan koneksi aplikasi.
         </p>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
-        {/* Sub-navigation: Horizontal scrollable pill bar (< lg) / Sticky vertical sidebar (lg+) */}
-        <aside className="min-w-0 lg:sticky lg:top-20">
-          {/* Mobile & Tablet horizontal sub-pills */}
-          <div className="lg:hidden max-w-full overflow-x-auto no-scrollbar pb-1">
-            <div className="inline-flex flex-nowrap items-center gap-1.5 p-1.5 bg-white border rounded-full border-school-line shadow-[0_6px_18px_-14px_rgba(11,27,51,0.2)]">
-              {SUB_MENUS.map(({ id, shortLabel, Icon }) => {
+      <div className="space-y-5">
+        <div className="min-w-0">
+          <div className="max-w-full overflow-x-auto no-scrollbar pb-1">
+            <nav aria-label="Bagian pengaturan" className="grid grid-cols-6 gap-1 rounded-xl border border-school-line bg-white p-1 sm:inline-flex sm:flex-nowrap sm:items-center">
+              {SUB_MENUS.map(({ id, shortLabel, Icon }, index) => {
                 const active = section === id;
                 const badge =
                   id === "sessions"
@@ -877,7 +1248,8 @@ export default function SettingsPage({
                     key={id}
                     type="button"
                     onClick={() => onChangeSection(id)}
-                    className={`relative inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition-colors ${
+                    aria-current={active ? "page" : undefined}
+                    className={`relative col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] font-extrabold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-school-yellow sm:min-h-[40px] sm:px-3.5 sm:text-xs ${index >= 3 ? "col-span-3" : ""} ${
                       active
                         ? "bg-school-navy text-white"
                         : "text-school-muted hover:text-school-navy hover:bg-school-paper"
@@ -887,12 +1259,18 @@ export default function SettingsPage({
                     <span>{shortLabel}</span>
                     {badge > 0 && (
                       <span
-                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                        className={`hidden rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums sm:inline-flex ${
                           active ? "bg-school-yellow text-school-navy" : "bg-school-paper text-school-muted"
                         }`}
                       >
                         {badge}
                       </span>
+                    )}
+                    {id === "display" && displayPrefs?.highlight_empty_cells && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                        style={{ backgroundColor: displayPrefs.empty_cell_color }}
+                      />
                     )}
                     {id === "lan" && isLanActive && (
                       <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
@@ -903,60 +1281,10 @@ export default function SettingsPage({
                   </button>
                 );
               })}
-            </div>
+            </nav>
           </div>
 
-          {/* Desktop vertical sidebar */}
-          <nav
-            aria-label="Sub-menu pengaturan"
-            className="hidden lg:flex flex-col gap-1 p-2 bg-white border rounded-2xl border-school-line shadow-[0_10px_28px_-22px_rgba(11,27,51,0.35)]"
-          >
-            {SUB_MENUS.map(({ id, label, Icon }) => {
-              const active = section === id;
-              const badge =
-                id === "sessions"
-                  ? sessions.length
-                  : id === "conversion"
-                    ? overview?.conversion_rules_count || 0
-                    : 0;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onChangeSection(id)}
-                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-left text-xs font-extrabold transition-colors ${
-                    active
-                      ? "bg-school-navy text-white"
-                      : "text-school-muted hover:text-school-navy hover:bg-school-paper"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Icon className="w-4 h-4 shrink-0" strokeWidth={2.25} />
-                    <span className="truncate">{label}</span>
-                  </span>
-                  {badge > 0 && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums shrink-0 ${
-                        active ? "bg-school-yellow text-school-navy" : "bg-school-paper text-school-muted"
-                      }`}
-                    >
-                      {badge}
-                    </span>
-                  )}
-                  {id === "lan" && isLanActive && (
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                  )}
-                  {id === "app" && hasUpdate && (
-                    <span className="relative flex w-2.5 h-2.5 shrink-0">
-                      <span className="absolute inline-flex w-full h-full rounded-full opacity-75 animate-ping bg-school-yellow" />
-                      <span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-school-yellow" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
+        </div>
 
         {/* Sub-menu Content Area (keeps Sessions & Conversion mounted to preserve unsaved drafts) */}
         <div className="min-w-0">
@@ -984,6 +1312,14 @@ export default function SettingsPage({
               embedded
               onRefreshAll={onRefreshAll}
               onUnlockSession={(s) => onRequestLockToggle(s, "unlock")}
+              onNotify={onNotify}
+            />
+          </div>
+
+          <div className={section === "display" ? "" : "hidden"}>
+            <DisplaySettingsPanel
+              displayPrefs={displayPrefs}
+              onDisplayPrefsChange={onDisplayPrefsChange}
               onNotify={onNotify}
             />
           </div>

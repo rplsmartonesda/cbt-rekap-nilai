@@ -16,9 +16,9 @@ APP_SLUG = "cbt-rekap-nilai"
 APP_VERSION = str(getattr(_build_meta, "APP_VERSION", "0.1.0")).strip().lstrip("vV.") or "0.1.0"
 DB_FILENAME = "cbt_rekap_nilai.db"
 
-# Optional GitHub repository ("owner/repo") for in-app auto-updater via GitHub Releases.
-# Left empty by default so builds remain 100% offline-safe unless explicitly configured.
-DEFAULT_GITHUB_REPO = str(getattr(_build_meta, "DEFAULT_GITHUB_REPO", ""))
+# Public release source for in-app updates. Network checks are optional and
+# offline use remains available; environment/build metadata may override it.
+DEFAULT_GITHUB_REPO = str(getattr(_build_meta, "DEFAULT_GITHUB_REPO", "rplsmartonesda/cbt-rekap-nilai")) or "rplsmartonesda/cbt-rekap-nilai"
 UPDATE_MANIFEST_URL = os.environ.get("CBT_REKAP_UPDATE_MANIFEST_URL", "").strip()
 
 

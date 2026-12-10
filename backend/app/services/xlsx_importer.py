@@ -185,11 +185,14 @@ def _parse_single_sheet(ws: openpyxl.worksheet.worksheet.Worksheet, grade_level:
         raw_class = row_values[class_col] if class_col < len(row_values) else None
 
         participant_code = normalize_participant_code(raw_code)
-        full_name = normalize_whitespace("" if raw_name is None else str(raw_name))
-        class_label_raw, class_name, exam_shift = parse_class_label(raw_class)
+        full_name = "" if raw_name is None else str(raw_name)
+        _normalized_class_label, class_name, exam_shift = parse_class_label(raw_class)
+        # Keep the displayed class label exactly as supplied in the Master.
+        # `class_name` remains normalized for matching and anomaly checks.
+        class_label_raw = "" if raw_class is None else str(raw_class)
 
         # Skip trailing empty rows
-        if not participant_code and not full_name:
+        if not participant_code and not normalize_whitespace(full_name):
             continue
 
         sort_order += 1

@@ -9,12 +9,11 @@ import {
 const TABS = [
   { id: "upload", label: "Upload CBT", Icon: UploadCloud },
   { id: "recap", label: "Rekap Nilai", Icon: Table2 },
-  { id: "export", label: "Export & Riwayat", Icon: FileSpreadsheet },
+  { id: "export", label: "Ekspor Excel", Icon: FileSpreadsheet },
 ];
 
 /**
- * Streamlined 3-tab sticky workflow navigation bar for Desktop & Tablet (`>= md`).
- * Hidden on mobile (`< md`), where MobileBottomNav takes over cleanly.
+ * Sticky workflow navigation for tablet widths (`md` to `lg`).
  */
 export default function NavPillBar({
   activeTab,
@@ -37,7 +36,7 @@ export default function NavPillBar({
 
   return (
     <div
-      className={`hidden md:block sticky top-0 z-30 w-full transition-all duration-200 shrink-0 ${
+      className={`hidden md:block lg:hidden sticky top-0 z-30 w-full transition-all duration-200 shrink-0 ${
         isSticky
           ? "bg-school-paper/90 backdrop-blur-md border-b border-school-line/85 shadow-[0_10px_28px_-20px_rgba(11,27,51,0.32)] py-2.5"
           : "pt-3.5 pb-1 bg-transparent border-b border-transparent"

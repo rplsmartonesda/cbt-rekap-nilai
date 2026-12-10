@@ -16,8 +16,8 @@ Aplikasi desktop **100% offline** untuk **Windows & macOS (Apple Silicon)** guna
 - **Konversi Nilai Non-Destruktif (`Decimal` `ROUND_HALF_UP`)**:
   - 3 lapis hierarki: **Override Per Mapel > Per Tingkat (`X`/`XI`/`XII`) > Global**.
   - 3 mode: **Real**, **Clamp Min-Max**, dan **Skala Linear / Katrol Proporsional** (dengan live simulator & opsi `zero_as_tu`).
-- **Export Excel `.xlsx` Rapi**: 3 sheet (`KELAS X`, `KELAS XI`, `KELAS XII`) atau 6 sheet (`BOTH`: Konversi + Real), merged header, border tipis, freeze pane, dan tipe sel numerik native Excel.
-- **In-App Auto-Updater (Opsional via GitHub Releases)**: Cek pembaruan senyap saat ada internet, verifikasi checksum **SHA-256** wajib sebelum memasang installer, tetap 100% aman saat offline penuh.
+- **Export Excel `.xlsx` sesuai Master terbaru**: 3 sheet (`KELAS X`, `KELAS XI`, `KELAS XII`) atau 6 sheet (`BOTH`: Konversi + Real). Header, lebar kolom, dan style per sel mengikuti template tanpa data siswa dari Master `DAFTAR NILAI UJIAN PAS GANJIL 2627-TERBARU.xlsx`. Nilai selalu diambil dari database sesi. Pengaturan Tampilan & Warna Sel dapat mengganti warna sel tanpa nilai di tabel rekap dan ekspor.
+- **In-App Auto-Updater via GitHub Releases**: Repo rilis `rplsmartonesda/cbt-rekap-nilai` sudah menjadi sumber bawaan, dengan opsi override untuk build lain. Cek pembaruan saat ada internet, verifikasi checksum **SHA-256** sebelum memasang installer, dan tetap dapat digunakan saat offline.
 
 ---
 
@@ -76,7 +76,7 @@ Remove-Item Env:CBT_REKAP_SKIP_SAMPLE_DATA
 Jalankan dari root folder `cbt-rekap-nilai/`:
 
 ```powershell
-.\packaging\build.ps1 -Version 0.1.0 -GithubRepo "nama-org/cbt-rekap-nilai"
+.\packaging\build.ps1 -Version 0.1.4
 ```
 
 Pipeline `build.ps1` otomatis menjalankan:

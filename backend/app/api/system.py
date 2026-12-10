@@ -14,7 +14,18 @@ from app.config import (
     get_db_path,
     get_update_manifest_url,
 )
-from app.schemas.api import HealthResponse, SystemInfoResponse
+from app.schemas.api import (
+    DisplayPreferencesOut,
+    DisplayPreferencesUpdate,
+    HealthResponse,
+    SystemInfoResponse,
+)
+from app.services.preferences_service import (
+    DisplayPreferences,
+    load_display_preferences,
+    save_display_preferences,
+    validate_hex_color,
+)
 
 router = APIRouter(prefix="/api/system", tags=["system"])
 
@@ -41,3 +52,40 @@ def system_info(
         update_manifest_url=get_update_manifest_url(),
         active_session_id=int(active["id"]) if active is not None else None,
     )
+
+
+def _resolve_prefs_dir(request: Request):
+    return getattr(request.app.state, "lan_data_dir", None) or get_data_dir()
+
+
+@router.get("/preferences", response_model=DisplayPreferencesOut)
+def get_display_preferences(request: Request) -> DisplayPreferencesOut:
+    prefs = load_display_preferences(_resolve_prefs_dir(request))
+    return DisplayPreferencesOut(**prefs.to_dict())
+
+
+@router.put("/preferences", response_model=DisplayPreferencesOut)
+def update_display_preferences(
+    body: DisplayPreferencesUpdate,
+    request: Request,
+) -> DisplayPreferencesOut:
+    data_dir = _resolve_prefs_dir(request)
+    current = load_display_preferences(data_dir)
+    next_highlight = (
+        current.highlight_empty_cells
+        if body.highlight_empty_cells is None
+        else bool(body.highlight_empty_cells)
+    )
+    next_color = (
+        current.empty_cell_color
+        if body.empty_cell_color is None
+        else validate_hex_color(body.empty_cell_color)
+    )
+    saved = save_display_preferences(
+        DisplayPreferences(
+            highlight_empty_cells=next_highlight,
+            empty_cell_color=next_color,
+        ),
+        data_dir=data_dir,
+    )
+    return DisplayPreferencesOut(**saved.to_dict())

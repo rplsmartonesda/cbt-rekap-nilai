@@ -199,8 +199,20 @@ class ConversionRuleOut(BaseModel):
 class ExportRequest(BaseModel):
     export_mode: ExportModeInput = "CONVERTED"
     grades: list[GradeLevel] = Field(default_factory=lambda: ["X", "XI", "XII"])
-    highlight_tu: bool = True
+    highlight_tu: bool = False
+    highlight_empty_cells: bool | None = None
+    empty_cell_color: str | None = None
     save_to_path: str | None = None
+
+
+class DisplayPreferencesOut(BaseModel):
+    highlight_empty_cells: bool = False
+    empty_cell_color: str = "#F1F5F9"
+
+
+class DisplayPreferencesUpdate(BaseModel):
+    highlight_empty_cells: bool | None = None
+    empty_cell_color: str | None = None
 
 
 class ExportSavedResponse(BaseModel):

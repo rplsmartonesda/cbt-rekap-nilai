@@ -34,6 +34,9 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     $Version = (& $VenvPython -c "import sys; sys.path.insert(0, r'$BackendDir'); from app.config import APP_VERSION; print(APP_VERSION)").Trim()
 }
 $CleanVersion = $Version.Trim().TrimStart("v", "V")
+if ([string]::IsNullOrWhiteSpace($GithubRepo)) {
+    $GithubRepo = "rplsmartonesda/cbt-rekap-nilai"
+}
 Write-Host "=== CBT Rekap Nilai Build Pipeline (v$CleanVersion) ===" -ForegroundColor Cyan
 
 $CreatedBuildMeta = $false
@@ -111,7 +114,7 @@ DEFAULT_GITHUB_REPO = "$($GithubRepo.Trim().Trim('/'))"
         $PrevDataDir = $env:CBT_REKAP_DATA_DIR
         try {
             $env:CBT_REKAP_DATA_DIR = $SmokeDataDir
-            $proc = Start-Process -FilePath $BuiltExe -ArgumentList "--smoke-close-after", "2.0" -PassThru -Wait
+            $proc = Start-Process -FilePath $BuiltExe -ArgumentList "--smoke-close-after", "2.0" -WindowStyle Hidden -PassThru -Wait
             if ($proc.ExitCode -ne 0) {
                 throw "Frozen smoke test gagal dengan exit code $($proc.ExitCode)."
             }

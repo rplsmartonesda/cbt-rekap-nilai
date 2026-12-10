@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Lock, LogOut, PauseCircle, Unlock } from "lucide-react";
 import BrandHeader from "./components/BrandHeader";
+import WorkspaceSidebar from "./components/WorkspaceSidebar";
 import NavPillBar from "./components/NavPillBar";
 import MobileBottomNav from "./components/MobileBottomNav";
 import ToastBanner from "./components/ToastBanner";
 import ConfirmModal from "./components/ConfirmModal";
 import CreateSessionModal from "./components/CreateSessionModal";
 import LanPinGate from "./components/LanPinGate";
-import WelcomeSplash, { WELCOME_HIDE_KEY } from "./components/WelcomeSplash";
 import UploadMergePage from "./pages/UploadMergePage";
 import RecapPage from "./pages/RecapPage";
 import ExportHistoryPage from "./pages/ExportHistoryPage";
@@ -17,6 +17,7 @@ import {
   checkForUpdates,
   confirmCloseDesktopApp,
   deactivateSession,
+  getDisplayPreferences,
   getLanClientStatus,
   getLanConfig,
   getSessionOverview,
@@ -26,9 +27,11 @@ import {
   logoutLanSession,
   unlockSession,
 } from "./lib/api";
+import { DEFAULT_DISPLAY_PREFS } from "./lib/colors";
 
 export default function App() {
   const [systemInfo, setSystemInfo] = useState(null);
+  const [displayPrefs, setDisplayPrefs] = useState(DEFAULT_DISPLAY_PREFS);
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
   const [overview, setOverview] = useState(null);
@@ -52,13 +55,6 @@ export default function App() {
   const [lanPinNotice, setLanPinNotice] = useState("");
   const [lanRunning, setLanRunning] = useState(false);
 
-  const [welcomeOpen, setWelcomeOpen] = useState(() => {
-    try {
-      return localStorage.getItem(WELCOME_HIDE_KEY) !== "1";
-    } catch {
-      return true;
-    }
-  });
   const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [closingApp, setClosingApp] = useState(false);
 
@@ -118,9 +114,14 @@ export default function App() {
   const refreshAll = useCallback(
     async (preferredSessionId = null) => {
       try {
-        const [sys, sessList] = await Promise.all([getSystemInfo(), listSessions()]);
+        const [sys, sessList, prefs] = await Promise.all([
+          getSystemInfo(),
+          listSessions(),
+          getDisplayPreferences().catch(() => DEFAULT_DISPLAY_PREFS),
+        ]);
         setSystemInfo(sys);
         setSessions(sessList);
+        if (prefs) setDisplayPrefs(prefs);
 
         let chosen = null;
         if (preferredSessionId) {
@@ -377,6 +378,16 @@ export default function App() {
 
   return (
     <div className="min-h-[100dvh] w-full overflow-x-clip bg-school-paper text-school-navy flex flex-col font-sans selection:bg-school-yellow selection:text-school-navy">
+      <div className="flex min-h-[100dvh] w-full flex-1">
+        <WorkspaceSidebar
+          activeTab={activeTab}
+          activeSession={activeSession}
+          badges={navBadges}
+          hasUpdate={hasUpdate}
+          onChange={handleChangeTab}
+          onOpenCreateSession={() => setCreateSessionOpen(true)}
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
       <BrandHeader
         sessions={sessions}
         activeSession={activeSession}
@@ -400,7 +411,7 @@ export default function App() {
         activeSession={activeSession}
       />
 
-      <main className="flex-1 w-full max-w-[1440px] px-4 py-5 mx-auto sm:px-6 sm:py-8">
+      <main className="flex-1 w-full max-w-[1240px] px-4 py-6 mx-auto sm:px-6 lg:px-8 lg:py-8 xl:px-10">
         {booting ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <span className="w-10 h-10 border-[3px] rounded-full border-school-line border-t-school-navy animate-spin" />
@@ -427,11 +438,13 @@ export default function App() {
               <RecapPage
                 activeSession={activeSession}
                 overview={overview}
+                displayPrefs={displayPrefs}
                 isActive={activeTab === "recap"}
                 dataVersion={dataVersion}
                 onRefreshAll={refreshAll}
                 onUnlockSession={(s) => handleRequestLockToggle(s, "unlock")}
                 onGoToConversion={() => openSettings("conversion")}
+                onGoToDisplaySettings={() => openSettings("display")}
                 onNotify={notify}
               />
             </div>
@@ -439,11 +452,13 @@ export default function App() {
             <div className={activeTab === "export" ? "" : "hidden"}>
               <ExportHistoryPage
                 activeSession={activeSession}
+                displayPrefs={displayPrefs}
                 isActive={activeTab === "export"}
                 dataVersion={dataVersion}
                 onRefreshAll={refreshAll}
                 onUnlockSession={(s) => handleRequestLockToggle(s, "unlock")}
                 onGoToConversion={() => openSettings("conversion")}
+                onGoToDisplaySettings={() => openSettings("display")}
                 onNotify={notify}
               />
             </div>
@@ -461,6 +476,7 @@ export default function App() {
                 activeSession={activeSession}
                 overview={overview}
                 systemInfo={systemInfo}
+                displayPrefs={displayPrefs}
                 updateInfo={updateInfo}
                 checkingUpdate={checkingUpdate}
                 lanClient={lanClient}
@@ -468,6 +484,7 @@ export default function App() {
                 onRefreshAll={refreshAll}
                 onOpenCreateSession={() => setCreateSessionOpen(true)}
                 onRequestLockToggle={handleRequestLockToggle}
+                onDisplayPrefsChange={setDisplayPrefs}
                 onLanStatusChange={(cfg) => setLanRunning(Boolean(cfg?.running))}
                 onLanLogout={handleLanLogout}
                 onCheckUpdateNow={handleCheckUpdateNow}
@@ -479,7 +496,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="w-full max-w-[1440px] px-4 pt-4 pb-24 md:pb-8 mx-auto sm:px-6 shrink-0">
+      <footer className="w-full max-w-[1240px] px-4 pt-4 pb-24 md:pb-8 mx-auto sm:px-6 lg:px-8 xl:px-10 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2 pt-4 text-xs border-t border-school-line text-school-muted">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-bold text-school-navy">© SMK Antartika 1 Sidoarjo</span>
@@ -497,6 +514,8 @@ export default function App() {
           </button>
         </div>
       </footer>
+        </div>
+      </div>
 
       <MobileBottomNav
         activeTab={activeTab}
@@ -505,13 +524,6 @@ export default function App() {
         uploadDraftCount={uploadDraftCount}
         hasUpdate={hasUpdate}
         isLanActive={isLanActive}
-      />
-
-      <WelcomeSplash
-        open={!booting && welcomeOpen}
-        activeSession={activeSession}
-        appVersion={systemInfo?.app_version || "0.1.0"}
-        onClose={() => setWelcomeOpen(false)}
       />
 
       <ConfirmModal

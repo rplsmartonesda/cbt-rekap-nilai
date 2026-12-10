@@ -1,0 +1,267 @@
+=== CBT Rekap Nilai Build Pipeline (v0.1.4) ===
+[2/7] Menyuntikkan metadata build (_build_meta.py): version=0.1.4, repo='rplsmartonesda/cbt-rekap-nilai'...
+[3/7] Membangun frontend offline (Vite -> backend/static)...
+
+> cbt-rekap-nilai-fe@0.1.0 build
+> vite build
+
+vite v5.4.21 building for production...
+transforming...
+✓ 1671 modules transformed.
+rendering chunks...
+computing gzip size...
+../backend/static/index.html                                                       0.61 kB │ gzip:   0.39 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-400-normal-Cg2kxhWu.woff2    4.10 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-800-normal-CxbopLd3.woff2    4.14 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-600-normal-Y4VTTRme.woff2    4.20 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-700-normal-CV6qDkkj.woff2    4.27 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-500-normal-DiU8zqi-.woff2    4.28 kB
+../backend/static/assets/jetbrains-mono-greek-500-normal-JpySY46c.woff2            4.28 kB
+../backend/static/assets/jetbrains-mono-greek-700-normal-C6CZE3T8.woff2            4.30 kB
+../backend/static/assets/jetbrains-mono-cyrillic-700-normal-BWTpRfYl.woff2         5.34 kB
+../backend/static/assets/jetbrains-mono-cyrillic-500-normal-DmUKJPL_.woff2         5.36 kB
+../backend/static/assets/jetbrains-mono-vietnamese-700-normal-BDLVIk2r.woff        5.45 kB
+../backend/static/assets/jetbrains-mono-vietnamese-500-normal-DNRqzVM1.woff        5.48 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-400-normal-B8TCSmUq.woff     5.60 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-800-normal-BkoGl_sr.woff     5.69 kB
+../backend/static/assets/jetbrains-mono-greek-700-normal-DEigVDxa.woff             5.70 kB
+../backend/static/assets/jetbrains-mono-greek-500-normal-D7SFKleX.woff             5.72 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-600-normal-5YsyKbU1.woff     5.74 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-700-normal-BCh_uG_5.woff     5.78 kB
+../backend/static/assets/plus-jakarta-sans-vietnamese-500-normal-CvE5C8T-.woff     5.79 kB
+../backend/static/assets/jetbrains-mono-cyrillic-700-normal-CEoEElIJ.woff          7.02 kB
+../backend/static/assets/jetbrains-mono-cyrillic-500-normal-DJqRU3vO.woff          7.02 kB
+../backend/static/assets/jetbrains-mono-latin-ext-700-normal-CZipNAKV.woff2        7.47 kB
+../backend/static/assets/jetbrains-mono-latin-ext-500-normal-Cut-4mMH.woff2        7.53 kB
+../backend/static/assets/jetbrains-mono-latin-ext-700-normal-CxPITLHs.woff        10.30 kB
+../backend/static/assets/jetbrains-mono-latin-ext-500-normal-ckzbgY84.woff        10.34 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-400-normal-D127hM_v.woff2    10.59 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-800-normal-B6BjB2Ju.woff2    10.80 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-500-normal-9VZagAe1.woff2    10.86 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-600-normal-DQgPU_Cg.woff2    10.90 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-700-normal-BajbvANd.woff2    11.01 kB
+../backend/static/assets/plus-jakarta-sans-latin-400-normal-Dhut76fR.woff2        11.82 kB
+../backend/static/assets/plus-jakarta-sans-latin-800-normal-CusIZhrK.woff2        11.90 kB
+../backend/static/assets/plus-jakarta-sans-latin-600-normal-DLTa1BUW.woff2        12.19 kB
+../backend/static/assets/plus-jakarta-sans-latin-700-normal-CfpNZvy6.woff2        12.24 kB
+../backend/static/assets/plus-jakarta-sans-latin-500-normal-Bf-nb4oT.woff2        12.31 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-400-normal-2ppkqaOR.woff     15.31 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-800-normal-BPkb-LBK.woff     15.41 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-600-normal-B0WRRYJ1.woff     15.61 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-700-normal-8-d-IyIQ.woff     15.62 kB
+../backend/static/assets/plus-jakarta-sans-latin-ext-500-normal-CqEEAICU.woff     15.62 kB
+../backend/static/assets/plus-jakarta-sans-latin-400-normal-BDKaGhyp.woff         15.73 kB
+../backend/static/assets/plus-jakarta-sans-latin-800-normal-BRNHt2w0.woff         15.78 kB
+../backend/static/assets/plus-jakarta-sans-latin-600-normal-BR_Ojra4.woff         16.08 kB
+../backend/static/assets/plus-jakarta-sans-latin-500-normal-DYtqi0QS.woff         16.12 kB
+../backend/static/assets/plus-jakarta-sans-latin-700-normal-DqEcQeE5.woff         16.14 kB
+../backend/static/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2           21.83 kB
+../backend/static/assets/jetbrains-mono-latin-700-normal-BYuf6tUa.woff2           21.91 kB
+../backend/static/assets/jetbrains-mono-latin-500-normal-CJOVTJB7.woff            28.21 kB
+../backend/static/assets/jetbrains-mono-latin-700-normal-D3wTyLJW.woff            28.21 kB
+../backend/static/assets/index-BIx8OcC5.css                                       97.76 kB │ gzip:  34.18 kB
+../backend/static/assets/index-CoweSmIm.js                                       382.27 kB │ gzip: 104.56 kB
+✓ built in 1.88s
+[4/7] Menjalankan pytest quality gate...
+============================= test session starts =============================
+platform win32 -- Python 3.13.0, pytest-8.4.2, pluggy-1.7.0 -- d:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\backend\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\backend
+plugins: anyio-4.16.0
+collecting ... collected 59 items
+
+tests/test_api_workflow.py::test_full_api_workflow_with_real_samples PASSED [  1%]
+tests/test_api_workflow.py::test_master_xlsx_preview_and_commit_api PASSED [  3%]
+tests/test_conversion.py::test_round_half_up_never_uses_bankers_rounding PASSED [  5%]
+tests/test_conversion.py::test_real_and_clamp_modes PASSED               [  6%]
+tests/test_conversion.py::test_linear_mode_exact_decimal_and_zero_as_tu_exclusion PASSED [  8%]
+tests/test_conversion.py::test_linear_mode_equal_min_max_edge_case PASSED [ 10%]
+tests/test_conversion.py::test_linear_manual_override_clamps_out_of_range_scores PASSED [ 11%]
+tests/test_conversion.py::test_master_import_scores_bypass_conversion_and_linear_bounds PASSED [ 13%]
+tests/test_conversion.py::test_three_layer_rule_hierarchy_and_validation PASSED [ 15%]
+tests/test_conversion.py::test_preview_subject_conversion_returns_stats_and_samples PASSED [ 16%]
+tests/test_db_migrations.py::test_migrations_idempotent_and_tables_exist PASSED [ 18%]
+tests/test_db_migrations.py::test_scores_three_state_constraints PASSED  [ 20%]
+tests/test_db_migrations.py::test_conversion_rules_scope_checks_and_partial_uniques PASSED [ 22%]
+tests/test_db_migrations.py::test_session_delete_cascades_children PASSED [ 23%]
+tests/test_db_migrations.py::test_config_data_dir_resolution PASSED      [ 25%]
+tests/test_display_preferences.py::test_validate_hex_color_normalizes_and_rejects PASSED [ 27%]
+tests/test_display_preferences.py::test_preferences_api_persist_and_validation PASSED [ 28%]
+tests/test_display_preferences.py::test_export_fills_empty_cells_only_when_enabled PASSED [ 30%]
+tests/test_export_history.py::test_non_destructive_migration_v2_to_v3_adds_export_logs PASSED [ 32%]
+tests/test_export_history.py::test_export_history_logs_file_exists_newer_changes_and_locked_session PASSED [ 33%]
+tests/test_frontend_serving.py::test_fastapi_serves_offline_frontend_and_zero_cdn PASSED [ 35%]
+tests/test_lan_access.py::test_lan_config_persistence_validation_and_ip_discovery PASSED [ 37%]
+tests/test_lan_access.py::test_lan_gateway_pin_flow_invalidation_and_host_only_guards PASSED [ 38%]
+tests/test_lan_access.py::test_pin_rate_limiter_blocks_after_max_failures PASSED [ 40%]
+tests/test_lan_access.py::test_lan_server_manager_live_start_health_and_clean_stop PASSED [ 42%]
+tests/test_merge_engine.py::test_merge_three_real_xls_into_empty_session PASSED [ 44%]
+tests/test_merge_engine.py::test_merge_after_master_import_auto_maps_alias_and_auto_heals_kelas_xi PASSED [ 45%]
+tests/test_merge_engine.py::test_smart_merge_susulan_preserve_old_non_subject_manual_and_ambiguous PASSED [ 47%]
+tests/test_mixed_grade_split.py::test_mixed_grade_file_is_split_per_grade PASSED [ 49%]
+tests/test_mixed_grade_split.py::test_single_grade_file_is_untouched PASSED [ 50%]
+tests/test_packaging_tools.py::test_generate_manifest_compatible_with_updater_service PASSED [ 52%]
+tests/test_packaging_tools.py::test_generate_multi_platform_manifest_windows_and_macos PASSED [ 54%]
+tests/test_session_lock.py::test_non_destructive_migration_v1_to_v2_preserves_existing_data PASSED [ 55%]
+tests/test_session_lock.py::test_session_lock_enforces_423_on_mutations_and_allows_read_only_archive PASSED [ 57%]
+tests/test_snapshot_service.py::test_snapshot_restore_preserves_conversion_rules_and_audit_history PASSED [ 59%]
+tests/test_snapshot_service.py::test_list_snapshots_and_master_import_auto_snapshot_when_session_has_data PASSED [ 61%]
+tests/test_updater_and_desktop.py::test_parse_semver_variants PASSED     [ 62%]
+tests/test_updater_and_desktop.py::test_check_for_updates_unconfigured_and_offline PASSED [ 64%]
+tests/test_updater_and_desktop.py::test_check_for_updates_distinguishes_404_500_invalid_json_and_offline PASSED [ 66%]
+tests/test_updater_and_desktop.py::test_check_and_download_verify_installer_end_to_end PASSED [ 67%]
+tests/test_updater_and_desktop.py::test_updates_api_endpoints_via_testclient PASSED [ 69%]
+tests/test_updater_and_desktop.py::test_frozen_static_dir_and_github_repo_manifest_url PASSED [ 71%]
+tests/test_updater_and_desktop.py::test_default_release_source_is_configured PASSED [ 72%]
+tests/test_updater_and_desktop.py::test_cross_platform_get_data_dir_simulation PASSED [ 74%]
+tests/test_updater_and_desktop.py::test_verify_frozen_cli_mode_succeeds PASSED [ 76%]
+tests/test_updater_and_desktop.py::test_desktop_js_api_helpers PASSED    [ 77%]
+tests/test_updater_and_desktop.py::test_reveal_file_windows_handles_spaces_without_quoting_select PASSED [ 79%]
+tests/test_xls_parser.py::test_grade_regex_checks_xii_before_xi_before_x PASSED [ 81%]
+tests/test_xls_parser.py::test_participant_code_and_class_label_normalization PASSED [ 83%]
+tests/test_xls_parser.py::test_default_subject_alias_resolution PASSED   [ 84%]
+tests/test_xls_parser.py::test_parse_sample_xls_kelas_x PASSED           [ 86%]
+tests/test_xls_parser.py::test_parse_sample_xls_kelas_xi PASSED          [ 88%]
+tests/test_xls_parser.py::test_parse_sample_xls_kelas_xii PASSED         [ 89%]
+tests/test_xls_parser.py::test_parse_xls_warns_on_title_vs_class_grade_mismatch PASSED [ 91%]
+tests/test_xlsx_exporter.py::test_export_modes_cell_types_merges_and_zero_subject_edge_case PASSED [ 93%]
+tests/test_xlsx_exporter.py::test_export_round_trip_with_real_sample_data PASSED [ 94%]
+tests/test_xlsx_importer.py::test_master_preserves_displayed_name_and_class_spacing PASSED [ 96%]
+tests/test_xlsx_importer.py::test_parse_sample_master_xlsx PASSED        [ 98%]
+tests/test_xlsx_importer.py::test_commit_master_import_structure_only_and_with_scores PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  d:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 59 passed, 1 warning in 22.49s ========================
+[5/7] Membangun bundle PyInstaller --onedir (CBTRekapNilai.exe)...
+164 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.11
+165 INFO: Python: 3.13.0
+196 INFO: Platform: Windows-11-10.0.26300-SP0
+196 INFO: Python environment: d:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\backend\.venv
+199 INFO: Removing temporary files and cleaning cache in C:\Users\akunp\AppData\Local\pyinstaller
+289 INFO: Module search paths (PYTHONPATH):
+['D:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Scripts\\pyinstaller.exe',
+ 'C:\\Users\\akunp\\AppData\\Local\\Programs\\Python\\Python313\\python313.zip',
+ 'C:\\Users\\akunp\\AppData\\Local\\Programs\\Python\\Python313\\DLLs',
+ 'C:\\Users\\akunp\\AppData\\Local\\Programs\\Python\\Python313\\Lib',
+ 'C:\\Users\\akunp\\AppData\\Local\\Programs\\Python\\Python313',
+ 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv',
+ 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages',
+ 'D:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend']
+641 INFO: Appending 'binaries' from .spec
+641 INFO: Appending 'datas' from .spec
+642 INFO: checking Analysis
+643 INFO: Building Analysis because Analysis-00.toc is non existent
+643 INFO: Looking for Python shared library...
+643 INFO: Using Python shared library: C:\Users\akunp\AppData\Local\Programs\Python\Python313\python313.dll
+643 INFO: Running Analysis Analysis-00.toc
+643 INFO: Target bytecode optimization level: 0
+643 INFO: Initializing module dependency graph...
+644 INFO: Initializing module graph hook caches...
+653 INFO: Analyzing modules for base_library.zip ...
+1611 INFO: Processing standard module hook 'hook-encodings.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+2284 INFO: Processing standard module hook 'hook-math.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+3198 INFO: Processing standard module hook 'hook-pickle.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+4006 INFO: Processing standard module hook 'hook-heapq.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+4326 INFO: Caching module dependency graph...
+4351 INFO: Analyzing D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\backend\run_desktop.py
+4377 INFO: Processing standard module hook 'hook-_ctypes.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+4594 INFO: Processing standard module hook 'hook-uvicorn.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+5132 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+5202 INFO: Processing standard module hook 'hook-xml.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+5885 INFO: Processing standard module hook 'hook-platform.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+6028 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+6030 INFO: SetuptoolsInfo: initializing cached setuptools info...
+6691 INFO: Processing standard module hook 'hook-difflib.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+6791 INFO: Processing standard module hook 'hook-webbrowser.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7081 INFO: Processing standard module hook 'hook-sqlite3.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+7543 INFO: Processing standard module hook 'hook-anyio.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+8296 INFO: Processing standard module hook 'hook-pydantic.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+9035 INFO: Processing standard module hook 'hook-zoneinfo.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+9052 INFO: Processing standard module hook 'hook-sysconfig.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+10283 INFO: Processing standard module hook 'hook-opentelemetry.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+10568 INFO: Processing standard module hook 'hook-openpyxl.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+10748 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+11892 INFO: Processing standard module hook 'hook-webview.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\webview\\__pyinstaller'
+12198 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+12300 INFO: Processing standard module hook 'hook-clr.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\pythonnet\\_pyinstaller'
+12312 INFO: Processing standard module hook 'hook-clr_loader.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+12394 INFO: Processing standard module hook 'hook-pycparser.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+12545 INFO: Processing standard module hook 'hook-setuptools.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+12556 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+12581 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+12582 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+12595 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+12597 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+12746 INFO: Processing standard module hook 'hook-_osx_support.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+12762 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+12997 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+12999 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+13006 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+13007 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+13416 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+13417 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+13904 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+13905 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+14506 INFO: Analyzing hidden import 'uvicorn.loops'
+14506 INFO: Analyzing hidden import 'uvicorn.loops.auto'
+14508 INFO: Analyzing hidden import 'uvicorn.protocols.http.auto'
+14509 INFO: Analyzing hidden import 'uvicorn.protocols.websockets.auto'
+14510 INFO: Analyzing hidden import 'uvicorn.lifespan'
+14510 INFO: Analyzing hidden import 'uvicorn.lifespan.on'
+14514 INFO: Analyzing hidden import 'uvicorn.lifespan.off'
+14515 INFO: Analyzing hidden import 'anyio._backends._asyncio'
+14619 INFO: Processing module hooks (post-graph stage)...
+14664 WARNING: Hidden import "pycparser.lextab" not found!
+14664 WARNING: Hidden import "pycparser.yacctab" not found!
+14788 WARNING: Hidden import "tzdata" not found!
+14864 INFO: Performing binary vs. data reclassification (84 entries)
+14872 INFO: Looking for ctypes DLLs
+14924 INFO: Analyzing run-time hooks ...
+14927 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14929 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14931 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14932 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'd:\\SCHOOL\\INTERN\\CBT\\cbt-rekap-nilai\\backend\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14944 INFO: Creating base_library.zip...
+14959 INFO: Looking for dynamic libraries
+15949 INFO: Extra DLL search directories (AddDllDirectory): []
+15949 INFO: Extra DLL search directories (PATH): []
+16236 INFO: Warnings written to D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\packaging\build\cbt_rekap_nilai\warn-cbt_rekap_nilai.txt
+16305 INFO: Graph cross-reference written to D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\packaging\build\cbt_rekap_nilai\xref-cbt_rekap_nilai.html
+16333 INFO: checking PYZ
+16333 INFO: Building PYZ because PYZ-00.toc is non existent
+16333 INFO: Building PYZ (ZlibArchive) D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\packaging\build\cbt_rekap_nilai\PYZ-00.pyz
+16974 INFO: Building PYZ (ZlibArchive) D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\packaging\build\cbt_rekap_nilai\PYZ-00.pyz completed successfully.
+16989 INFO: checking PKG
+16989 INFO: Building PKG because PKG-00.toc is non existent
+16989 INFO: Building PKG (CArchive) CBTRekapNilai.pkg
+17026 INFO: Building PKG (CArchive) CBTRekapNilai.pkg completed successfully.
+17027 INFO: Bootloader d:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\backend\.venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+17027 INFO: checking EXE
+17027 INFO: Building EXE because EXE-00.toc is non existent
+17027 INFO: Building EXE from EXE-00.toc
+17027 INFO: Copying bootloader EXE to D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\packaging\build\cbt_rekap_nilai\CBTRekapNilai.exe
+17113 INFO: Copying icon to EXE
+17198 INFO: Copying 0 resources to EXE
+17198 INFO: Embedding manifest in EXE
+17280 INFO: Appending PKG archive to EXE
+17466 INFO: Fixing EXE headers
+18068 INFO: Building EXE from EXE-00.toc completed successfully.
+18070 INFO: checking COLLECT
+18070 INFO: Building COLLECT because COLLECT-00.toc is non existent
+18071 INFO: Building COLLECT COLLECT-00.toc
+18424 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+18426 INFO: Build complete! The results are available in: D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\dist
+    Bundle --onedir terbentuk: D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\dist\CBTRekapNilai\CBTRekapNilai.exe (Total ukuran folder: 36.35 MB)
+[6/7] Menjalankan frozen smoke test (CBTRekapNilai.exe --smoke-close-after 2.0)...
+    Frozen smoke test LULUS (exit code 0, SQLite & WebView2 OK).
+[7/7] Membuat paket distribusi di release/...
+    Portable ZIP dibuat: D:\SCHOOL\INTERN\CBT\cbt-rekap-nilai\release\CBT-Rekap-Nilai-0.1.4-portable.zip (20.09 MB)
+    [INFO] Inno Setup (ISCC.exe) belum terpasang di mesin lokal.
+           Portable ZIP sudah siap dipakai. Untuk membuat Setup .exe lokal,
+           pasang Inno Setup 6 (https://jrsoftware.org/isdl.php) atau gunakan GitHub Actions tag v0.1.4.
+=== BUILD SELESAI SUKSES ===

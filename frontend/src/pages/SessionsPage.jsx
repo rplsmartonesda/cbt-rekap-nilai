@@ -283,14 +283,14 @@ export default function SessionsPage({
             </h1>
           )}
           <p className="mt-1.5 max-w-[60ch] text-xs sm:text-sm leading-relaxed text-school-muted">
-            Kelola event ujian di database lokal, import struktur siswa dari Master Excel
-            (opsional), atau langsung mulai upload batch <code className="font-mono text-xs bg-school-navy/[0.07] px-1.5 py-0.5 rounded">.xls</code> CBT.
+            Buat atau pilih sesi ujian. Daftar siswa bisa diimpor dari Master Excel,
+            atau terbentuk saat mengunggah file <code className="font-mono text-xs bg-school-navy/[0.07] px-1.5 py-0.5 rounded">.xls</code> CBT.
           </p>
         </div>
 
         {activeSession && (
           <PrimaryPill type="button" onClick={() => onGoToTab("upload")} className="self-start sm:self-auto">
-            Lanjut Upload CBT (.xls)
+            Lanjut ke Unggah CBT
           </PrimaryPill>
         )}
       </section>
@@ -386,9 +386,8 @@ export default function SessionsPage({
             Belum Ada Sesi Ujian
           </h2>
           <p className="mt-2 max-w-[46ch] text-sm leading-relaxed text-school-muted">
-            Buat sesi ujian pertama Anda (misalnya <strong className="text-school-navy">PAS Ganjil 26/27</strong>)
-            untuk mulai menyimpan daftar siswa, upload nilai CBT <code className="font-mono text-xs bg-school-navy/[0.07] px-1.5 py-0.5 rounded">.xls</code>,
-            dan export Master Excel secara offline.
+            Buat sesi pertama untuk mulai mengunggah nilai CBT.
+            Daftar siswa dari Master Excel dapat diimpor nanti.
           </p>
           <div className="mt-6">
             <PrimaryPill type="button" icon={Plus} onClick={onOpenCreateSession}>
@@ -431,7 +430,7 @@ export default function SessionsPage({
               return (
                 <li
                   key={s.id}
-                  className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border transition-colors ${
+                  className={`flex flex-col items-stretch gap-3 rounded-xl border p-3 transition-colors sm:flex-row sm:items-center sm:justify-between ${
                     isCurrent
                       ? "bg-school-yellow-tint/70 border-school-yellow"
                       : "bg-school-paper/60 border-school-line"
@@ -439,7 +438,7 @@ export default function SessionsPage({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-sm font-extrabold text-school-navy truncate">
+                      <p className="min-w-0 break-words text-sm font-extrabold text-school-navy">
                         {s.name}
                       </p>
                       {s.is_locked && (
@@ -455,7 +454,7 @@ export default function SessionsPage({
                       {s.semester ? ` (${s.semester})` : ""}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-school-line pt-2.5 sm:shrink-0 sm:border-t-0 sm:pt-0">
                     {isCurrent ? (
                       <span className="px-2.5 py-1 text-[11px] font-extrabold rounded-full bg-school-navy text-school-yellow">
                         Aktif

@@ -13,7 +13,6 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
-import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
 import ConfirmModal from "../components/ConfirmModal";
 import LockedBanner from "../components/LockedBanner";
@@ -53,18 +52,28 @@ function formatBytes(bytes) {
 
 export default function ExportHistoryPage({
   activeSession,
+  displayPrefs = null,
   isActive = true,
   dataVersion = 0,
   onRefreshAll,
   onUnlockSession,
   onGoToConversion,
+  onGoToDisplaySettings,
   onNotify,
 }) {
   const isLocked = Boolean(activeSession?.is_locked);
   const [exportMode, setExportMode] = useState("CONVERTED"); // CONVERTED | REAL | BOTH
   const [selectedGrades, setSelectedGrades] = useState(["X", "XI", "XII"]);
-  const [highlightTu, setHighlightTu] = useState(true);
+  const [highlightTu, setHighlightTu] = useState(false);
+  const [highlightEmpty, setHighlightEmpty] = useState(
+    Boolean(displayPrefs?.highlight_empty_cells),
+  );
+  const emptyCellColor = displayPrefs?.empty_cell_color || "#F1F5F9";
   const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    setHighlightEmpty(Boolean(displayPrefs?.highlight_empty_cells));
+  }, [displayPrefs?.highlight_empty_cells]);
   const [lastExport, setLastExport] = useState(null);
 
   const [batches, setBatches] = useState([]);
@@ -143,6 +152,8 @@ export default function ExportHistoryPage({
         export_mode: exportMode,
         grades: selectedGrades,
         highlight_tu: highlightTu,
+        highlight_empty_cells: highlightEmpty,
+        empty_cell_color: highlightEmpty ? emptyCellColor : undefined,
         suggestedName,
       });
 
@@ -223,13 +234,13 @@ export default function ExportHistoryPage({
   }
 
   return (
-    <div className="space-y-8 animate-view-enter">
+    <div className="space-y-6 animate-view-enter">
       <section>
-        <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
-          Export Excel & <Highlight>Riwayat</Highlight>
+        <h1 className="text-[clamp(1.6rem,2.6vw,2.15rem)] font-extrabold leading-tight tracking-[-0.03em] text-school-navy">
+          Ekspor Excel
         </h1>
-        <p className="mt-2.5 max-w-[66ch] text-sm sm:text-base leading-relaxed text-school-muted">
-          Hasilkan file rekap <code className="font-mono text-xs bg-school-navy/[0.07] px-1.5 py-0.5 rounded">.xlsx</code> rapi dengan merged header, border, freeze pane, dan angka numerik native Excel. Pantau juga audit log serta pulihkan snapshot kapan saja.
+        <p className="mt-1.5 max-w-[66ch] text-sm leading-relaxed text-school-muted">
+          Pilih jenis nilai dan tingkat kelas, lalu simpan file .xlsx. Riwayat dan pemulihan ada di bawahnya.
         </p>
       </section>
 
@@ -239,13 +250,9 @@ export default function ExportHistoryPage({
         detail="Export Excel (.xlsx) dan inspeksi riwayat audit tetap aktif 100%. Tombol Pulihkan (Undo) dinonaktifkan sementara sesi terkunci."
       />
 
-      {/* Navy + Yellow Backing Export Panel */}
+      {/* Export options */}
       <div className="relative">
-        <div
-          aria-hidden
-          className="hidden sm:block pointer-events-none absolute -top-2.5 -right-2.5 sm:-top-3 sm:-right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
-        />
-        <section className="relative rounded-[24px] bg-school-navy text-white p-5 sm:p-8 shadow-[0_24px_48px_-24px_rgba(11,27,51,0.6)] space-y-6">
+        <section className="relative rounded-2xl bg-school-navy text-white p-5 sm:p-7 space-y-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3.5 min-w-0">
               <span className="grid w-11 h-11 rounded-2xl place-items-center bg-school-yellow text-school-navy shrink-0">
@@ -331,8 +338,34 @@ export default function ExportHistoryPage({
                   onChange={(e) => setHighlightTu(e.target.checked)}
                   className="w-4 h-4 accent-school-yellow rounded"
                 />
-                <span>Tandai sel TU dengan warna lembut</span>
+                <span>Tandai sel TU</span>
               </label>
+
+              <div className="inline-flex items-center gap-2 min-h-[36px]">
+                <label className="inline-flex items-center gap-2 cursor-pointer text-white/90">
+                  <input
+                    type="checkbox"
+                    checked={highlightEmpty}
+                    onChange={(e) => setHighlightEmpty(e.target.checked)}
+                    className="w-4 h-4 accent-school-yellow rounded"
+                  />
+                  <span>Ganti warna sel kosong</span>
+                </label>
+                <span
+                  title={`Warna sel kosong: ${emptyCellColor}`}
+                  className="w-4 h-4 rounded border border-white/40 shrink-0"
+                  style={{ backgroundColor: emptyCellColor }}
+                />
+                {onGoToDisplaySettings && (
+                  <button
+                    type="button"
+                    onClick={onGoToDisplaySettings}
+                    className="text-[11px] font-extrabold text-school-yellow underline underline-offset-2 hover:text-white"
+                  >
+                    Ubah warna
+                  </button>
+                )}
+              </div>
             </div>
 
             <PrimaryPill

@@ -4,8 +4,29 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from io import BytesIO
+
+import openpyxl
 
 from app.services.xlsx_importer import commit_master_import, parse_master_xlsx
+
+
+def test_master_preserves_displayed_name_and_class_spacing() -> None:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "KELAS X"
+    ws.append(["No", "Kode Peserta", "Nama Lengkap", "Kelas", "Nilai"])
+    ws.append([None, None, None, None, "INDONESIA"])
+    ws.append([1, 20261487, "EXXEL GALIH  RIZKY", "X TITL  2 / Sesi - 1", 84])
+    content = BytesIO()
+    wb.save(content)
+    wb.close()
+
+    parsed = parse_master_xlsx(content.getvalue())
+    student = parsed.get_sheet("X").students[0]
+    assert student.full_name == "EXXEL GALIH  RIZKY"
+    assert student.class_label_raw == "X TITL  2 / Sesi - 1"
+    assert student.full_name_norm == "EXXEL GALIH RIZKY"
 
 
 def test_parse_sample_master_xlsx(sample_data_dir: Path) -> None:

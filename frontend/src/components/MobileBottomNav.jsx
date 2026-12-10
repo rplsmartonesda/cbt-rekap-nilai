@@ -8,7 +8,7 @@ import {
 const ITEMS = [
   { id: "upload", label: "Upload", Icon: UploadCloud },
   { id: "recap", label: "Rekap", Icon: Table2 },
-  { id: "export", label: "Export", Icon: FileSpreadsheet },
+  { id: "export", label: "Ekspor", Icon: FileSpreadsheet },
   { id: "settings", label: "Atur", Icon: Settings },
 ];
 

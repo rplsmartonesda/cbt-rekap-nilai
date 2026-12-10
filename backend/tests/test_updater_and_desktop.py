@@ -314,6 +314,14 @@ def test_frozen_static_dir_and_github_repo_manifest_url(
     )
 
 
+def test_default_release_source_is_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CBT_REKAP_UPDATE_MANIFEST_URL", raising=False)
+    monkeypatch.delenv("CBT_REKAP_GITHUB_REPO", raising=False)
+    assert config.get_update_manifest_url().endswith(
+        "/rplsmartonesda/cbt-rekap-nilai/releases/latest/download/latest.json"
+    )
+
+
 def test_cross_platform_get_data_dir_simulation(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

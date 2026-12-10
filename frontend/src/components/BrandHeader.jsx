@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   FolderKanban,
   Lock,
   PauseCircle,
@@ -11,12 +12,7 @@ import {
   Unlock,
 } from "lucide-react";
 
-/**
- * Streamlined 2-sided capsule BrandHeader adapted from unlock/Brand.jsx.
- * Left: School identity (secondary logo hidden on mobile for clean 360px fit).
- * Right: Only 2 balanced controls — Active Session Switcher + Settings button
- * with smart corner indicator dot (yellow pulsing for update, green for LAN).
- */
+/** Session toolbar for the current workspace. */
 export default function BrandHeader({
   sessions,
   activeSession,
@@ -65,10 +61,10 @@ export default function BrandHeader({
         : "Buka Pengaturan (Sesi, Konversi, LAN & Aplikasi)";
 
   return (
-    <header className="relative z-40 w-full max-w-[1440px] px-3 sm:px-6 pt-3 sm:pt-4 mx-auto shrink-0">
-      <div className="flex items-center justify-between gap-2 py-2 pl-2.5 pr-2.5 bg-white border rounded-full border-school-line sm:pl-3.5 sm:pr-3 shadow-[0_6px_20px_-12px_rgba(11,27,51,0.22)]">
-        {/* Left: School Identity */}
-        <div className="flex items-center min-w-0 gap-2 sm:gap-3">
+    <header className="relative z-40 w-full max-w-[1240px] px-4 pt-4 mx-auto shrink-0 sm:px-6 lg:px-8 xl:px-10">
+      <div className="flex min-h-[60px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-school-line bg-white px-3 py-2 sm:flex-nowrap sm:gap-3 sm:px-4">
+        {/* Compact identity for tablet and phone; desktop identity lives in the sidebar. */}
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:gap-3 lg:hidden">
           <img
             src="/LOGO-ANTARTIKA.png"
             alt="Logo SMK Antartika 1 Sidoarjo"
@@ -90,18 +86,26 @@ export default function BrandHeader({
           />
         </div>
 
-        {/* Right: Exactly 2 Controls — Session Switcher + Settings Button */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="hidden min-w-0 items-center gap-2 text-sm lg:flex" aria-label="Lokasi saat ini">
+          <span className="font-semibold text-school-muted">Ruang kerja</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-school-muted/70" strokeWidth={2} />
+          <span className="truncate font-extrabold text-school-navy">
+            {{ upload: "Upload CBT", recap: "Rekap Nilai", export: "Ekspor Excel", settings: "Pengaturan" }[activeTab] || "CBT Rekap Nilai"}
+          </span>
+        </div>
+
+        {/* Session controls */}
+        <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:shrink-0 sm:gap-2">
           {/* 1. Active Session Switcher Pill */}
-          <div className="relative" ref={dropdownRef}>
+          <div className="relative min-w-0 flex-1 sm:flex-none" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
-              className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[40px] pl-3 pr-2.5 sm:pl-3.5 sm:pr-3 py-1.5 text-xs sm:text-sm font-extrabold rounded-full border border-school-line bg-school-paper text-school-navy hover:border-school-navy/40 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
+              className="inline-flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:gap-2 min-h-[40px] pl-3 pr-2.5 sm:pl-3.5 sm:pr-3 py-1.5 text-xs sm:text-sm font-extrabold rounded-xl border border-school-line bg-school-paper text-school-navy hover:border-school-navy/40 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
             >
               <FolderKanban className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-school-navy shrink-0" strokeWidth={2.25} />
-              <span className="max-w-[96px] min-[390px]:max-w-[130px] sm:max-w-[220px] truncate">
+              <span className="min-w-0 flex-1 truncate sm:max-w-[220px] sm:flex-none">
                 {activeSession ? activeSession.name : "Pilih Sesi"}
               </span>
               {activeSession?.is_locked && (
@@ -248,14 +252,13 @@ export default function BrandHeader({
             aria-label="Pengaturan"
             aria-current={isSettingsActive ? "page" : undefined}
             title={settingsTooltip}
-            className={`relative inline-flex items-center justify-center gap-2 w-10 h-10 lg:w-auto lg:px-4 rounded-full border text-xs sm:text-sm font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40 shrink-0 ${
+            className={`relative inline-flex items-center justify-center gap-2 w-10 h-10 rounded-xl border text-xs sm:text-sm font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40 shrink-0 lg:hidden ${
               isSettingsActive
                 ? "bg-school-navy border-school-navy text-white"
                 : "bg-school-paper border-school-line text-school-navy hover:border-school-navy/40"
             }`}
           >
             <Settings className="w-4 h-4 shrink-0" strokeWidth={2.25} />
-            <span className="hidden lg:inline">Pengaturan</span>
 
             {/* Corner status indicator dot */}
             {hasUpdate ? (
