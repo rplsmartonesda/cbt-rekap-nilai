@@ -24,7 +24,7 @@ from app.services.staging_service import (
     load_staged_files,
     save_staged_files,
 )
-from app.services.xls_parser import parse_cbt_xls
+from app.services.xls_parser import parse_cbt_xls_split
 from app.services.xlsx_importer import commit_master_import, parse_master_xlsx
 
 router = APIRouter(prefix="/api/sessions/{session_id}/imports", tags=["imports"])
@@ -132,7 +132,7 @@ async def preview_cbt_upload(
         content = await f.read()
         raw_files.append((fname, content))
         try:
-            parsed_files.append(parse_cbt_xls(content, filename=fname))
+            parsed_files.extend(parse_cbt_xls_split(content, filename=fname))
         except Exception as exc:
             raise HTTPException(
                 status_code=400,
@@ -177,7 +177,7 @@ def repreview_cbt_staged(
         expected_session_id=session_id,
         staging_root=staging_root,
     )
-    parsed_files = [parse_cbt_xls(raw, filename=fname) for fname, raw in staged]
+    parsed_files = [p for fname, raw in staged for p in parse_cbt_xls_split(raw, filename=fname)]
     options = MergeOptions(
         add_new_students=body.add_new_students,
         auto_heal_codes=body.auto_heal_codes,
@@ -211,7 +211,7 @@ def commit_cbt_upload(
         expected_session_id=session_id,
         staging_root=staging_root,
     )
-    parsed_files = [parse_cbt_xls(raw, filename=fname) for fname, raw in staged]
+    parsed_files = [p for fname, raw in staged for p in parse_cbt_xls_split(raw, filename=fname)]
     options = MergeOptions(
         add_new_students=body.add_new_students,
         auto_heal_codes=body.auto_heal_codes,

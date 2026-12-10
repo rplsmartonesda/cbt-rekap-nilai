@@ -326,3 +326,80 @@ def parse_cbt_xls(
         anomalous_codes=anomalous_codes,
         warnings=warnings,
     )
+
+
+_GRADE_ORDER = {"X": 0, "XI": 1, "XII": 2}
+_GRADE_WARNING_PREFIXES = (
+    "Kolom Kelas memuat lebih dari satu tingkat",
+    "Ketidakcocokan tingkat kelas",
+    "Tingkat kelas '",
+    "Tingkat kelas tidak dapat dideteksi",
+    "Judul '",
+)
+
+
+def split_parsed_by_grade(parsed: ParsedCbtFile) -> list[ParsedCbtFile]:
+    """Split a CBT file whose `Kelas` column spans several grade levels (X/XI/XII).
+
+    Some subjects (e.g. Pendidikan Agama per agama) are exported as ONE `.xls`
+    containing students from all grades. Each grade becomes its own virtual file
+    so it maps to its own subject column per grade. Rows whose class prefix is
+    unreadable follow the majority grade. Single-grade files are returned as-is.
+    """
+    grades = {r.grade_from_class for r in parsed.rows if r.grade_from_class}
+    if len(grades) <= 1:
+        return [parsed]
+
+    majority = parsed.class_majority_grade or sorted(grades, key=lambda g: _GRADE_ORDER.get(g, 9))[0]
+    buckets: dict[str, list[ParsedCbtStudentRow]] = {g: [] for g in grades}
+    for row in parsed.rows:
+        buckets[row.grade_from_class or majority].append(row)
+
+    dist = ", ".join(
+        f"{g}: {len(buckets[g])}" for g in sorted(buckets, key=lambda g: _GRADE_ORDER.get(g, 9))
+    )
+    base_warnings = [w for w in parsed.warnings if not w.startswith(_GRADE_WARNING_PREFIXES)]
+    result: list[ParsedCbtFile] = []
+    for g in sorted(buckets, key=lambda g: _GRADE_ORDER.get(g, 9)):
+        rows = buckets[g]
+        row_numbers = {r.row_number for r in rows}
+        scored = [r for r in rows if r.status == "SCORED"]
+        result.append(
+            ParsedCbtFile(
+                filename=f"{parsed.filename} [KELAS {g}]",
+                sheet_name=parsed.sheet_name,
+                title_raw=parsed.title_raw,
+                detected_grade=g,
+                title_grade=parsed.title_grade,
+                class_majority_grade=g,
+                detected_subject=parsed.detected_subject,
+                detected_subject_key=parsed.detected_subject_key,
+                cbt_exported_at=parsed.cbt_exported_at,
+                cbt_exported_raw=parsed.cbt_exported_raw,
+                rows=rows,
+                total_rows=len(rows),
+                scored_count=len(scored),
+                tu_count=len(rows) - len(scored),
+                zero_score_count=sum(1 for r in scored if r.score_real == 0),
+                decimal_score_count=sum(
+                    1 for r in scored if r.score_real != r.score_real.to_integral_value()
+                ),
+                anomalous_codes=[
+                    a for a in parsed.anomalous_codes if a.get("row_number") in row_numbers
+                ],
+                warnings=[
+                    f"File memuat beberapa tingkat kelas ({dist}); otomatis dipisah per tingkat — "
+                    f"bagian ini khusus KELAS {g}.",
+                    *base_warnings,
+                ],
+            )
+        )
+    return result
+
+
+def parse_cbt_xls_split(
+    source: Path | str | bytes,
+    filename: str | None = None,
+) -> list[ParsedCbtFile]:
+    """Parse one `.xls` and return 1 item per grade level found in its `Kelas` column."""
+    return split_parsed_by_grade(parse_cbt_xls(source, filename=filename))
