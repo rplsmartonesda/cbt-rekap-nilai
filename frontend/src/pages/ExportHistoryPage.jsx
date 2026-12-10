@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -10,6 +11,7 @@ import {
   FolderOpen,
   History,
   RotateCcw,
+  SlidersHorizontal,
 } from "lucide-react";
 import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
@@ -55,6 +57,7 @@ export default function ExportHistoryPage({
   dataVersion = 0,
   onRefreshAll,
   onUnlockSession,
+  onGoToConversion,
   onNotify,
 }) {
   const isLocked = Boolean(activeSession?.is_locked);
@@ -212,6 +215,9 @@ export default function ExportHistoryPage({
     return (
       <div className="p-8 bg-white border rounded-2xl border-school-line text-center">
         <p className="text-base font-extrabold text-school-navy">Belum ada sesi ujian aktif.</p>
+        <p className="mt-1 text-sm text-school-muted">
+          Pilih atau buat sesi di Pengaturan → Sesi, Master &amp; Mapel terlebih dahulu.
+        </p>
       </div>
     );
   }
@@ -237,21 +243,35 @@ export default function ExportHistoryPage({
       <div className="relative">
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-2.5 -right-2.5 sm:-top-3 sm:-right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
+          className="hidden sm:block pointer-events-none absolute -top-2.5 -right-2.5 sm:-top-3 sm:-right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
         />
-        <section className="relative rounded-[24px] bg-school-navy text-white p-6 sm:p-8 shadow-[0_24px_48px_-24px_rgba(11,27,51,0.6)] space-y-6">
-          <div className="flex items-start gap-3.5">
-            <span className="grid w-11 h-11 rounded-2xl place-items-center bg-school-yellow text-school-navy shrink-0">
-              <FileSpreadsheet className="w-5 h-5" strokeWidth={2.5} />
-            </span>
-            <div>
-              <h2 className="text-xl font-extrabold leading-tight">
-                Export Rekap Nilai — {activeSession.name}
-              </h2>
-              <p className="mt-1 text-sm text-white/75">
-                Pilih versi nilai dan tingkat kelas yang ingin dimasukkan ke dalam 1 file Excel.
-              </p>
+        <section className="relative rounded-[24px] bg-school-navy text-white p-5 sm:p-8 shadow-[0_24px_48px_-24px_rgba(11,27,51,0.6)] space-y-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <span className="grid w-11 h-11 rounded-2xl place-items-center bg-school-yellow text-school-navy shrink-0">
+                <FileSpreadsheet className="w-5 h-5" strokeWidth={2.5} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-lg sm:text-xl font-extrabold leading-tight break-words">
+                  Export Rekap Nilai — {activeSession.name}
+                </h2>
+                <p className="mt-1 text-xs sm:text-sm text-white/75">
+                  Pilih versi nilai dan tingkat kelas yang ingin dimasukkan ke dalam 1 file Excel.
+                </p>
+              </div>
             </div>
+
+            {onGoToConversion && (
+              <button
+                type="button"
+                onClick={onGoToConversion}
+                className="self-start inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-full text-xs font-extrabold bg-white/10 hover:bg-white/20 text-school-yellow border border-school-yellow/40 transition-colors shrink-0"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={2.4} />
+                <span>Atur Konversi</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={2.5} />
+              </button>
+            )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
@@ -282,8 +302,8 @@ export default function ExportHistoryPage({
           </div>
 
           <div className="flex flex-col gap-5 pt-4 border-t border-white/15 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-bold">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs sm:text-sm font-bold">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-white/65 uppercase text-[11px] tracking-[0.06em]">Sheet:</span>
                 {GRADES.map((g) => {
                   const checked = selectedGrades.includes(g);
@@ -292,7 +312,7 @@ export default function ExportHistoryPage({
                       key={g}
                       type="button"
                       onClick={() => toggleGrade(g)}
-                      className={`px-3 py-1 rounded-full text-xs font-extrabold border transition-colors ${
+                      className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-extrabold border transition-colors ${
                         checked
                           ? "bg-white text-school-navy border-white"
                           : "bg-transparent text-white/60 border-white/25 hover:border-white/50"
@@ -304,7 +324,7 @@ export default function ExportHistoryPage({
                 })}
               </div>
 
-              <label className="inline-flex items-center gap-2 cursor-pointer text-white/90">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-white/90 min-h-[36px]">
                 <input
                   type="checkbox"
                   checked={highlightTu}
@@ -321,7 +341,7 @@ export default function ExportHistoryPage({
               loading={exporting}
               disabled={exporting}
               onClick={handleExport}
-              className="shrink-0"
+              className="w-full sm:w-auto justify-center min-h-[44px] shrink-0"
             >
               {exporting ? "Membuat Excel..." : "Export Excel (.xlsx)"}
             </PrimaryPill>

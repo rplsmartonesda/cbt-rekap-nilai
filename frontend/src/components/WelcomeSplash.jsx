@@ -62,7 +62,7 @@ export default function WelcomeSplash({ open, activeSession, appVersion, onClose
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       {/* Backdrop */}
       <button
         type="button"
@@ -76,17 +76,17 @@ export default function WelcomeSplash({ open, activeSession, appVersion, onClose
         {/* Signature Yellow Accent Corners */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-3 -right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
+          className="hidden sm:block pointer-events-none absolute -top-3 -right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -bottom-2.5 -left-2.5 w-24 h-20 rounded-[24px] bg-school-yellow/80"
+          className="hidden sm:block pointer-events-none absolute -bottom-2.5 -left-2.5 w-24 h-20 rounded-[24px] bg-school-yellow/80"
         />
 
         <div
           role="dialog"
           aria-modal="true"
-          className="relative overflow-hidden bg-white rounded-[26px] shadow-[0_32px_70px_-24px_rgba(11,27,51,0.68)] border border-school-line/40"
+          className="relative max-h-[90vh] overflow-y-auto bg-white rounded-[26px] shadow-[0_32px_70px_-24px_rgba(11,27,51,0.68)] border border-school-line/40"
         >
           {/* Rich Navy Hero Header with Subtle Blueprint Grid */}
           <div

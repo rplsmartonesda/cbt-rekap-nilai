@@ -1,29 +1,25 @@
 import { useEffect, useState } from "react";
 import {
   FileSpreadsheet,
-  FolderKanban,
   Lock,
-  SlidersHorizontal,
   Table2,
   UploadCloud,
 } from "lucide-react";
 
 const TABS = [
-  { id: "sessions", label: "Sesi & Master", Icon: FolderKanban },
   { id: "upload", label: "Upload CBT", Icon: UploadCloud },
   { id: "recap", label: "Rekap Nilai", Icon: Table2 },
-  { id: "conversions", label: "Aturan Konversi", Icon: SlidersHorizontal },
   { id: "export", label: "Export & Riwayat", Icon: FileSpreadsheet },
 ];
 
 /**
- * Sticky segmented pill navigation bar following unlock/Monitor.jsx tab language.
- * Stays pinned smoothly at the top while scrolling, revealing a compact school
- * emblem (click to scroll top) and active session badge for zero-friction switching.
+ * Streamlined 3-tab sticky workflow navigation bar for Desktop & Tablet (`>= md`).
+ * Hidden on mobile (`< md`), where MobileBottomNav takes over cleanly.
  */
 export default function NavPillBar({
   activeTab,
   onChange,
+  onOpenSettings,
   badges = {},
   disabled = false,
   activeSession = null,
@@ -41,7 +37,7 @@ export default function NavPillBar({
 
   return (
     <div
-      className={`sticky top-0 z-30 w-full transition-all duration-200 shrink-0 ${
+      className={`hidden md:block sticky top-0 z-30 w-full transition-all duration-200 shrink-0 ${
         isSticky
           ? "bg-school-paper/90 backdrop-blur-md border-b border-school-line/85 shadow-[0_10px_28px_-20px_rgba(11,27,51,0.32)] py-2.5"
           : "pt-3.5 pb-1 bg-transparent border-b border-transparent"
@@ -49,7 +45,7 @@ export default function NavPillBar({
     >
       <nav
         aria-label="Navigasi utama"
-        className="w-full max-w-[1440px] px-3 mx-auto sm:px-6 flex items-center justify-between gap-3"
+        className="w-full max-w-[1440px] px-4 mx-auto sm:px-6 flex items-center justify-between gap-3"
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {/* Compact emblem fades in cleanly once BrandHeader scrolls out of view */}
@@ -58,7 +54,7 @@ export default function NavPillBar({
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
               title="Kembali ke atas"
-              className="hidden sm:grid w-10 h-10 rounded-full place-items-center bg-white border border-school-line shadow-sm hover:border-school-navy/40 transition-colors shrink-0 animate-view-enter"
+              className="grid w-10 h-10 rounded-full place-items-center bg-white border border-school-line shadow-sm hover:border-school-navy/40 transition-colors shrink-0 animate-view-enter"
             >
               <img
                 src="/LOGO-ANTARTIKA.png"
@@ -72,7 +68,7 @@ export default function NavPillBar({
             <div className="inline-flex flex-nowrap items-center gap-1 p-1.5 bg-white border rounded-full border-school-line shadow-[0_6px_18px_-14px_rgba(11,27,51,0.22)]">
               {TABS.map(({ id, label, Icon }) => {
                 const isActive = activeTab === id;
-                const isLocked = disabled && id !== "sessions";
+                const isLocked = disabled;
                 const badge = badges[id];
                 return (
                   <button
@@ -81,7 +77,7 @@ export default function NavPillBar({
                     disabled={isLocked}
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => onChange(id)}
-                    className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40 ${
+                    className={`inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full text-sm font-extrabold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40 ${
                       isActive
                         ? "bg-school-navy text-white"
                         : isLocked
@@ -116,18 +112,18 @@ export default function NavPillBar({
           <button
             type="button"
             onClick={() => {
-              onChange("sessions");
+              onOpenSettings?.("sessions");
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             title="Sesi aktif — klik untuk kelola sesi"
-            className="hidden xl:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-school-line text-xs font-extrabold text-school-navy hover:border-school-navy/40 shadow-sm shrink-0 animate-view-enter"
+            className="hidden lg:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-school-line text-xs font-extrabold text-school-navy hover:border-school-navy/40 shadow-sm shrink-0 animate-view-enter"
           >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 activeSession.is_locked ? "bg-school-yellow" : "bg-emerald-500"
               }`}
             />
-            <span className="max-w-[160px] truncate">{activeSession.name}</span>
+            <span className="max-w-[180px] truncate">{activeSession.name}</span>
             {activeSession.is_locked && (
               <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" strokeWidth={2.5} />
             )}

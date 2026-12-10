@@ -40,7 +40,7 @@ export default function ConfirmModal({
   const BadgeIcon = CustomIcon || (isDanger ? Trash2 : RotateCcw);
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       {/* Full-viewport backdrop */}
       <button
         type="button"
@@ -54,13 +54,13 @@ export default function ConfirmModal({
         {/* Balanced signature yellow accent behind top-right corner */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-2.5 -right-2.5 w-32 h-24 rounded-[26px] bg-school-yellow"
+          className="hidden sm:block pointer-events-none absolute -top-2.5 -right-2.5 w-32 h-24 rounded-[26px] bg-school-yellow"
         />
 
         <div
           role="dialog"
           aria-modal="true"
-          className="relative overflow-hidden bg-white rounded-[24px] shadow-[0_28px_60px_-20px_rgba(11,27,51,0.55)] border border-school-line/40"
+          className="relative max-h-[90vh] overflow-y-auto bg-white rounded-[24px] shadow-[0_28px_60px_-20px_rgba(11,27,51,0.55)] border border-school-line/40"
         >
           {/* Compact, balanced Navy Header */}
           <div className="relative px-6 pt-5 pb-5 text-white bg-school-navy">
@@ -121,12 +121,12 @@ export default function ConfirmModal({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2.5">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={busy}
-                className="px-5 py-2.5 text-xs sm:text-sm font-extrabold transition-colors bg-white border-2 rounded-full border-school-line text-school-navy hover:border-school-navy/40 disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] text-xs sm:text-sm font-extrabold transition-colors bg-white border-2 rounded-full border-school-line text-school-navy hover:border-school-navy/40 disabled:opacity-50"
               >
                 {cancelLabel}
               </button>
@@ -134,7 +134,7 @@ export default function ConfirmModal({
                 type="button"
                 onClick={onConfirm}
                 disabled={busy}
-                className={`group inline-flex items-center gap-3 py-1.5 pl-5 pr-1.5 rounded-full text-xs sm:text-sm font-extrabold uppercase tracking-[0.03em] transition-colors disabled:opacity-50 ${
+                className={`w-full sm:w-auto justify-center group inline-flex items-center gap-3 py-1.5 pl-5 pr-1.5 min-h-[44px] rounded-full text-xs sm:text-sm font-extrabold uppercase tracking-[0.03em] transition-colors disabled:opacity-50 ${
                   isDanger
                     ? "bg-rose-700 text-white hover:bg-rose-800"
                     : "bg-school-yellow text-school-navy hover:bg-school-yellow-hover"

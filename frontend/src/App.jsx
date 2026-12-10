@@ -2,18 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Lock, LogOut, PauseCircle, Unlock } from "lucide-react";
 import BrandHeader from "./components/BrandHeader";
 import NavPillBar from "./components/NavPillBar";
+import MobileBottomNav from "./components/MobileBottomNav";
 import ToastBanner from "./components/ToastBanner";
-import UpdateModal from "./components/UpdateModal";
 import ConfirmModal from "./components/ConfirmModal";
 import CreateSessionModal from "./components/CreateSessionModal";
 import LanPinGate from "./components/LanPinGate";
-import LanAccessModal from "./components/LanAccessModal";
 import WelcomeSplash, { WELCOME_HIDE_KEY } from "./components/WelcomeSplash";
-import SessionsPage from "./pages/SessionsPage";
 import UploadMergePage from "./pages/UploadMergePage";
 import RecapPage from "./pages/RecapPage";
-import ConversionPage from "./pages/ConversionPage";
 import ExportHistoryPage from "./pages/ExportHistoryPage";
+import SettingsPage from "./pages/SettingsPage";
 import {
   activateSession,
   checkForUpdates,
@@ -34,13 +32,14 @@ export default function App() {
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
   const [overview, setOverview] = useState(null);
-  const [activeTab, setActiveTab] = useState("sessions");
+  // 3 daily workflow tabs ("upload" | "recap" | "export") + unified "settings"
+  const [activeTab, setActiveTab] = useState("upload");
+  const [settingsSection, setSettingsSection] = useState("sessions"); // "sessions" | "conversion" | "lan" | "app"
   const [booting, setBooting] = useState(true);
   const [dataVersion, setDataVersion] = useState(0);
   const [uploadDraftCount, setUploadDraftCount] = useState(0);
 
   const [updateInfo, setUpdateInfo] = useState(null);
-  const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   // LAN Access state (Host vs LAN Browser/Tablet)
@@ -52,7 +51,6 @@ export default function App() {
   });
   const [lanPinNotice, setLanPinNotice] = useState("");
   const [lanRunning, setLanRunning] = useState(false);
-  const [lanModalOpen, setLanModalOpen] = useState(false);
 
   const [welcomeOpen, setWelcomeOpen] = useState(() => {
     try {
@@ -138,7 +136,9 @@ export default function App() {
           setOverview(ov);
         } else {
           setOverview(null);
-          setActiveTab("sessions");
+          // Smart Default View: direct to Settings -> Sesi, Master & Mapel when no active session
+          setSettingsSection("sessions");
+          setActiveTab("settings");
         }
         setDataVersion((v) => v + 1);
       } catch (err) {
@@ -191,8 +191,15 @@ export default function App() {
   // Listen for 401 LAN_PIN_REQUIRED (e.g. when server proctor changes PIN while tablet is open)
   useEffect(() => {
     const onPinRequired = () => {
-      setLanClient((prev) => ({ ...prev, is_lan_client: true, pin_required: true, authenticated: false }));
-      setLanPinNotice("PIN akses LAN telah diubah di komputer server atau sesi telah kedaluwarsa. Masukkan PIN terbaru.");
+      setLanClient((prev) => ({
+        ...prev,
+        is_lan_client: true,
+        pin_required: true,
+        authenticated: false,
+      }));
+      setLanPinNotice(
+        "PIN akses LAN telah diubah di komputer server atau sesi telah kedaluwarsa. Masukkan PIN terbaru.",
+      );
     };
     window.addEventListener("cbt:lan-pin-required", onPinRequired);
     return () => window.removeEventListener("cbt:lan-pin-required", onPinRequired);
@@ -312,15 +319,46 @@ export default function App() {
     }
   };
 
-  const handleChangeTab = useCallback((nextTab) => {
-    setActiveTab(nextTab);
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, []);
+  const openSettings = useCallback(
+    (targetSection = null) => {
+      if (targetSection) {
+        setSettingsSection(targetSection);
+      } else if (!activeSession) {
+        setSettingsSection("sessions");
+      }
+      setActiveTab("settings");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    },
+    [activeSession],
+  );
+
+  const handleChangeTab = useCallback(
+    (nextTab) => {
+      if (nextTab === "sessions") {
+        openSettings("sessions");
+        return;
+      }
+      if (nextTab === "conversions") {
+        openSettings("conversion");
+        return;
+      }
+      if (nextTab === "settings") {
+        openSettings();
+        return;
+      }
+      setActiveTab(nextTab);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    },
+    [openSettings],
+  );
+
+  const isLanClient = Boolean(lanClient?.is_lan_client);
+  const hasUpdate = !isLanClient && Boolean(updateInfo?.update_available);
+  const isLanActive = isLanClient || Boolean(lanRunning);
 
   const navBadges = {
     upload: uploadDraftCount > 0 ? `${uploadDraftCount} draft` : 0,
     recap: activeSession?.student_count || 0,
-    conversions: overview?.conversion_rules_count || 0,
     export: overview?.batches_count || 0,
   };
 
@@ -338,12 +376,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-[100dvh] w-full bg-school-paper text-school-navy flex flex-col font-sans selection:bg-school-yellow selection:text-school-navy">
+    <div className="min-h-[100dvh] w-full overflow-x-clip bg-school-paper text-school-navy flex flex-col font-sans selection:bg-school-yellow selection:text-school-navy">
       <BrandHeader
         sessions={sessions}
         activeSession={activeSession}
         activeTab={activeTab}
-        appVersion={systemInfo?.app_version || "0.1.0"}
         updateInfo={updateInfo}
         lanClient={lanClient}
         lanRunning={lanRunning}
@@ -351,21 +388,19 @@ export default function App() {
         onRequestLockToggle={handleRequestLockToggle}
         onRequestDeactivate={(s) => setDeactivateTarget(s)}
         onOpenCreateSession={() => setCreateSessionOpen(true)}
-        onGoToSessions={() => handleChangeTab("sessions")}
-        onOpenLanModal={() => setLanModalOpen(true)}
-        onLanLogout={handleLanLogout}
-        onOpenUpdateModal={() => setUpdateModalOpen(true)}
+        onOpenSettings={openSettings}
       />
 
       <NavPillBar
         activeTab={activeTab}
         onChange={handleChangeTab}
+        onOpenSettings={openSettings}
         badges={navBadges}
         disabled={!activeSession}
         activeSession={activeSession}
       />
 
-      <main className="flex-1 w-full max-w-[1440px] px-4 py-6 mx-auto sm:px-6 sm:py-8">
+      <main className="flex-1 w-full max-w-[1440px] px-4 py-5 mx-auto sm:px-6 sm:py-8">
         {booting ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
             <span className="w-10 h-10 border-[3px] rounded-full border-school-line border-t-school-navy animate-spin" />
@@ -375,20 +410,6 @@ export default function App() {
           </div>
         ) : (
           <>
-            <div className={activeTab === "sessions" ? "" : "hidden"}>
-              <SessionsPage
-                sessions={sessions}
-                activeSession={activeSession}
-                overview={overview}
-                isActive={activeTab === "sessions"}
-                dataVersion={dataVersion}
-                onRefreshAll={refreshAll}
-                onOpenCreateSession={() => setCreateSessionOpen(true)}
-                onRequestLockToggle={handleRequestLockToggle}
-                onNotify={notify}
-                onGoToTab={handleChangeTab}
-              />
-            </div>
             <div className={activeTab === "upload" ? "" : "hidden"}>
               <UploadMergePage
                 activeSession={activeSession}
@@ -401,6 +422,7 @@ export default function App() {
                 onGoToTab={handleChangeTab}
               />
             </div>
+
             <div className={activeTab === "recap" ? "" : "hidden"}>
               <RecapPage
                 activeSession={activeSession}
@@ -409,19 +431,11 @@ export default function App() {
                 dataVersion={dataVersion}
                 onRefreshAll={refreshAll}
                 onUnlockSession={(s) => handleRequestLockToggle(s, "unlock")}
+                onGoToConversion={() => openSettings("conversion")}
                 onNotify={notify}
               />
             </div>
-            <div className={activeTab === "conversions" ? "" : "hidden"}>
-              <ConversionPage
-                activeSession={activeSession}
-                isActive={activeTab === "conversions"}
-                dataVersion={dataVersion}
-                onRefreshAll={refreshAll}
-                onUnlockSession={(s) => handleRequestLockToggle(s, "unlock")}
-                onNotify={notify}
-              />
-            </div>
+
             <div className={activeTab === "export" ? "" : "hidden"}>
               <ExportHistoryPage
                 activeSession={activeSession}
@@ -429,14 +443,43 @@ export default function App() {
                 dataVersion={dataVersion}
                 onRefreshAll={refreshAll}
                 onUnlockSession={(s) => handleRequestLockToggle(s, "unlock")}
+                onGoToConversion={() => openSettings("conversion")}
                 onNotify={notify}
+              />
+            </div>
+
+            <div className={activeTab === "settings" ? "" : "hidden"}>
+              <SettingsPage
+                section={settingsSection}
+                onChangeSection={(nextSection) => {
+                  setSettingsSection(nextSection);
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }}
+                isActive={activeTab === "settings"}
+                dataVersion={dataVersion}
+                sessions={sessions}
+                activeSession={activeSession}
+                overview={overview}
+                systemInfo={systemInfo}
+                updateInfo={updateInfo}
+                checkingUpdate={checkingUpdate}
+                lanClient={lanClient}
+                lanRunning={lanRunning}
+                onRefreshAll={refreshAll}
+                onOpenCreateSession={() => setCreateSessionOpen(true)}
+                onRequestLockToggle={handleRequestLockToggle}
+                onLanStatusChange={(cfg) => setLanRunning(Boolean(cfg?.running))}
+                onLanLogout={handleLanLogout}
+                onCheckUpdateNow={handleCheckUpdateNow}
+                onNotify={notify}
+                onGoToTab={handleChangeTab}
               />
             </div>
           </>
         )}
       </main>
 
-      <footer className="w-full max-w-[1440px] px-4 pt-4 pb-6 mx-auto sm:px-6 shrink-0">
+      <footer className="w-full max-w-[1440px] px-4 pt-4 pb-24 md:pb-8 mx-auto sm:px-6 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2 pt-4 text-xs border-t border-school-line text-school-muted">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-bold text-school-navy">© SMK Antartika 1 Sidoarjo</span>
@@ -445,11 +488,24 @@ export default function App() {
             <span aria-hidden className="w-1 h-1 rounded-full bg-school-line" />
             <span>Powered by SmartOne</span>
           </div>
-          <span className="font-mono text-[11px]">
+          <button
+            type="button"
+            onClick={() => openSettings("app")}
+            className="font-mono text-[11px] hover:text-school-navy underline-offset-2 hover:underline transition-colors"
+          >
             v{systemInfo?.app_version || "0.1.0"}
-          </span>
+          </button>
         </div>
       </footer>
+
+      <MobileBottomNav
+        activeTab={activeTab}
+        onChange={handleChangeTab}
+        disabled={!activeSession}
+        uploadDraftCount={uploadDraftCount}
+        hasUpdate={hasUpdate}
+        isLanActive={isLanActive}
+      />
 
       <WelcomeSplash
         open={!booting && welcomeOpen}
@@ -507,7 +563,7 @@ export default function App() {
         consequences={[
           "Seluruh data siswa, nilai, konversi, dan snapshot TETAP AMAN tersimpan",
           "Sesi dapat diaktifkan kembali kapan saja dari Daftar Sesi Tersimpan",
-          "Tab Upload, Rekap, Konversi, dan Export nonaktif sementara sampai ada sesi aktif",
+          "Tab Upload, Rekap, dan Export nonaktif sementara sampai ada sesi aktif",
         ]}
         confirmLabel="Tutup Sesi Aktif"
         cancelLabel="Batal"
@@ -539,26 +595,6 @@ export default function App() {
         onClose={() => setCloseModalOpen(false)}
         onConfirm={handleConfirmCloseApp}
       />
-
-      <UpdateModal
-        open={updateModalOpen}
-        systemInfo={systemInfo}
-        updateInfo={updateInfo}
-        isLanClient={Boolean(lanClient?.is_lan_client)}
-        checking={checkingUpdate}
-        onClose={() => setUpdateModalOpen(false)}
-        onCheckNow={handleCheckUpdateNow}
-        onNotify={notify}
-      />
-
-      {!lanClient?.is_lan_client && (
-        <LanAccessModal
-          open={lanModalOpen}
-          onClose={() => setLanModalOpen(false)}
-          onStatusChange={(cfg) => setLanRunning(Boolean(cfg?.running))}
-          onNotify={notify}
-        />
-      )}
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </div>

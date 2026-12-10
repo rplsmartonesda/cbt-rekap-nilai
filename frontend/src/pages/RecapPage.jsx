@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Edit3, RefreshCw, Search, X } from "lucide-react";
+import { ArrowRight, Edit3, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
 import LockedBanner from "../components/LockedBanner";
@@ -15,6 +15,7 @@ export default function RecapPage({
   dataVersion = 0,
   onRefreshAll,
   onUnlockSession,
+  onGoToConversion,
   onNotify,
 }) {
   const isLocked = Boolean(activeSession?.is_locked);
@@ -131,6 +132,9 @@ export default function RecapPage({
     return (
       <div className="p-8 bg-white border rounded-2xl border-school-line text-center">
         <p className="text-base font-extrabold text-school-navy">Belum ada sesi ujian aktif.</p>
+        <p className="mt-1 text-sm text-school-muted">
+          Pilih atau buat sesi di Pengaturan → Sesi, Master &amp; Mapel terlebih dahulu.
+        </p>
       </div>
     );
   }
@@ -155,7 +159,7 @@ export default function RecapPage({
         </div>
 
         {/* Grade Pill Tabs */}
-        <div className="inline-flex p-1 bg-white border rounded-full border-school-line self-start">
+        <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto p-1 bg-white border rounded-full border-school-line sm:self-start">
           {GRADES.map((g) => {
             const active = grade === g;
             return (
@@ -163,15 +167,15 @@ export default function RecapPage({
                 key={g}
                 type="button"
                 onClick={() => setGrade(g)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold transition-colors ${
+                className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 min-h-[40px] rounded-full text-xs sm:text-sm font-extrabold transition-colors ${
                   active
                     ? "bg-school-navy text-white"
                     : "text-school-muted hover:text-school-navy hover:bg-school-paper"
                 }`}
               >
-                <span>KELAS {g}</span>
+                <span className="truncate">KELAS {g}</span>
                 <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold tabular-nums ${
+                  className={`text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded-full font-extrabold tabular-nums ${
                     active ? "bg-school-yellow text-school-navy" : "bg-school-paper text-school-muted"
                   }`}
                 >
@@ -190,36 +194,50 @@ export default function RecapPage({
         detail="Edit manual sel nilai dinonaktifkan selama sesi terkunci. Filter kelas, pencarian, dan toggle Real/Konversi tetap aktif penuh."
       />
 
-      {/* Toolbar: View Mode Toggle + Class Filter + Search */}
-      <section className="p-3.5 bg-white border rounded-2xl border-school-line flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* View Mode Segmented Pill */}
-          <div className="inline-flex p-1 rounded-full bg-school-paper border border-school-line">
-            {[
-              ["CONVERTED", "Nilai Konversi"],
-              ["REAL", "Nilai Real"],
-            ].map(([mode, lbl]) => {
-              const active = viewMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setViewMode(mode)}
-                  className={`px-3.5 py-1.5 text-xs font-extrabold rounded-full transition-colors ${
-                    active ? "bg-school-navy text-school-yellow" : "text-school-muted hover:text-school-navy"
-                  }`}
-                >
-                  {lbl}
-                </button>
-              );
-            })}
+      {/* Toolbar: View Mode Toggle + Quick Jump + Class Filter + Search */}
+      <section className="p-3.5 bg-white border rounded-2xl border-school-line flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          {/* View Mode Segmented Pill + Quick Jump to Conversion Settings */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex flex-1 sm:flex-none p-1 rounded-full bg-school-paper border border-school-line">
+              {[
+                ["CONVERTED", "Nilai Konversi"],
+                ["REAL", "Nilai Real"],
+              ].map(([mode, lbl]) => {
+                const active = viewMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setViewMode(mode)}
+                    className={`flex-1 sm:flex-none px-3.5 py-1.5 min-h-[36px] text-xs font-extrabold rounded-full transition-colors ${
+                      active ? "bg-school-navy text-school-yellow" : "text-school-muted hover:text-school-navy"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                );
+              })}
+            </div>
+
+            {onGoToConversion && (
+              <button
+                type="button"
+                onClick={onGoToConversion}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-full text-xs font-extrabold text-school-navy bg-school-yellow-tint border border-school-yellow/80 hover:bg-school-yellow/60 transition-colors shrink-0"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={2.4} />
+                <span>Atur Konversi</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={2.5} />
+              </button>
+            )}
           </div>
 
           {/* Class Filter */}
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-full border border-school-line bg-white text-school-navy focus:outline-none focus:border-school-yellow"
+            className="w-full sm:w-auto px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-bold rounded-full border border-school-line bg-white text-school-navy focus:outline-none focus:border-school-yellow"
           >
             <option value="">Semua Kelas ({data?.classes?.length || 0})</option>
             {(data?.classes || []).map((cls) => (
@@ -230,14 +248,14 @@ export default function RecapPage({
           </select>
 
           {/* Search */}
-          <div className="relative">
+          <div className="relative w-full sm:w-64">
             <Search className="w-4 h-4 text-school-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Cari nama / kode peserta..."
-              className="w-56 sm:w-64 pl-9 pr-8 py-2 text-xs sm:text-sm font-semibold rounded-full border border-school-line bg-white text-school-navy placeholder:text-school-muted/70 focus:outline-none focus:border-school-yellow"
+              className="w-full pl-9 pr-8 py-2 min-h-[40px] text-xs sm:text-sm font-semibold rounded-full border border-school-line bg-white text-school-navy placeholder:text-school-muted/70 focus:outline-none focus:border-school-yellow"
             />
             {searchText && (
               <button
@@ -247,7 +265,7 @@ export default function RecapPage({
                   setSearchText("");
                   setDebouncedQ("");
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-school-muted hover:text-school-navy hover:bg-school-paper"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-school-muted hover:text-school-navy hover:bg-school-paper"
               >
                 <X className="w-3.5 h-3.5" strokeWidth={2.5} />
               </button>
@@ -255,7 +273,7 @@ export default function RecapPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-bold text-school-muted tabular-nums">
+        <div className="flex items-center justify-between lg:justify-end gap-3 text-xs font-bold text-school-muted tabular-nums">
           <span>
             Menampilkan <strong className="text-school-navy">{data?.filtered_students ?? 0}</strong> /{" "}
             {data?.total_students ?? 0} siswa
@@ -264,7 +282,7 @@ export default function RecapPage({
             type="button"
             onClick={loadRecap}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-school-line bg-school-paper text-school-navy hover:border-school-navy/40"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full border border-school-line bg-school-paper text-school-navy hover:border-school-navy/40 shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Muat Ulang</span>
@@ -307,16 +325,16 @@ export default function RecapPage({
             <table className="w-max min-w-full border-collapse text-xs sm:text-[13px]">
               <thead className="sticky top-0 z-20">
                 <tr className="bg-school-navy text-white">
-                  <th className="sticky left-0 z-30 bg-school-navy w-12 min-w-[3rem] px-2.5 py-3 text-center font-extrabold border-r border-white/10">
+                  <th className="hidden sm:table-cell sticky left-0 z-30 bg-school-navy w-12 min-w-[3rem] px-2.5 py-3 text-center font-extrabold border-r border-white/10">
                     No
                   </th>
-                  <th className="sticky left-12 z-30 bg-school-navy w-28 min-w-[7rem] px-3 py-3 text-left font-extrabold border-r border-white/10">
+                  <th className="hidden sm:table-cell sticky left-12 z-30 bg-school-navy w-28 min-w-[7rem] px-3 py-3 text-left font-extrabold border-r border-white/10">
                     Kode Peserta
                   </th>
-                  <th className="sticky left-[10rem] z-30 bg-school-navy w-56 min-w-[14rem] max-w-[14rem] px-3 py-3 text-left font-extrabold border-r border-white/15 shadow-[4px_0_12px_-6px_rgba(0,0,0,0.4)]">
+                  <th className="sticky left-0 sm:left-[10rem] z-30 bg-school-navy w-[152px] min-w-[140px] max-w-[160px] sm:w-56 sm:min-w-[14rem] sm:max-w-[14rem] px-2.5 sm:px-3 py-3 text-left font-extrabold border-r border-white/15 shadow-[4px_0_12px_-6px_rgba(0,0,0,0.4)]">
                     Nama Lengkap
                   </th>
-                  <th className="px-3 py-3 text-left font-extrabold border-r border-white/10 min-w-[10.5rem]">
+                  <th className="px-3 py-3 text-left font-extrabold border-r border-white/10 min-w-[9rem] sm:min-w-[10.5rem]">
                     Kelas
                   </th>
                   {data.subjects.map((sb) => (
@@ -339,14 +357,17 @@ export default function RecapPage({
               <tbody className="divide-y divide-school-line">
                 {data.rows.map((row) => (
                   <tr key={row.student_id} className="group hover:bg-school-yellow-tint/35">
-                    <td className="sticky left-0 z-10 bg-white group-hover:bg-[#FFFBE6] w-12 min-w-[3rem] px-2.5 py-2 text-center font-mono text-school-muted tabular-nums border-r border-school-line">
+                    <td className="hidden sm:table-cell sticky left-0 z-10 bg-white group-hover:bg-[#FFFBE6] w-12 min-w-[3rem] px-2.5 py-2 text-center font-mono text-school-muted tabular-nums border-r border-school-line">
                       {row.no}
                     </td>
-                    <td className="sticky left-12 z-10 bg-white group-hover:bg-[#FFFBE6] w-28 min-w-[7rem] px-3 py-2 font-mono font-bold text-school-navy tabular-nums border-r border-school-line">
+                    <td className="hidden sm:table-cell sticky left-12 z-10 bg-white group-hover:bg-[#FFFBE6] w-28 min-w-[7rem] px-3 py-2 font-mono font-bold text-school-navy tabular-nums border-r border-school-line">
                       {row.participant_code}
                     </td>
-                    <td className="sticky left-[10rem] z-10 bg-white group-hover:bg-[#FFFBE6] w-56 min-w-[14rem] max-w-[14rem] px-3 py-2 font-bold text-school-navy truncate border-r border-school-line shadow-[4px_0_10px_-8px_rgba(11,27,51,0.3)]">
-                      {row.full_name}
+                    <td className="sticky left-0 sm:left-[10rem] z-10 bg-white group-hover:bg-[#FFFBE6] w-[152px] min-w-[140px] max-w-[160px] sm:w-56 sm:min-w-[14rem] sm:max-w-[14rem] px-2.5 sm:px-3 py-2 font-bold text-school-navy border-r border-school-line shadow-[4px_0_10px_-8px_rgba(11,27,51,0.3)]">
+                      <div className="truncate leading-snug">{row.full_name}</div>
+                      <div className="sm:hidden mt-0.5 text-[10px] font-mono font-semibold text-school-muted tabular-nums truncate">
+                        {row.participant_code}
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-school-muted whitespace-nowrap border-r border-school-line">
                       {row.class_label_raw}
@@ -411,7 +432,7 @@ export default function RecapPage({
       {/* Manual Edit Modal (rendered via portal into document.body) */}
       {editCell &&
         createPortal(
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
             <button
               type="button"
               aria-label="Tutup"
@@ -421,32 +442,32 @@ export default function RecapPage({
             <div className="relative w-full max-w-md my-auto animate-dialog-in">
               <div
                 aria-hidden
-                className="pointer-events-none absolute -top-2.5 -right-2.5 w-32 h-24 rounded-[26px] bg-school-yellow"
+                className="hidden sm:block pointer-events-none absolute -top-2.5 -right-2.5 w-32 h-24 rounded-[26px] bg-school-yellow"
               />
-              <div className="relative bg-white rounded-[24px] overflow-hidden shadow-[0_28px_60px_-20px_rgba(11,27,51,0.55)] border border-school-line/40">
-                <div className="px-6 py-5 bg-school-navy text-white flex items-start justify-between gap-3">
-                  <div>
+              <div className="relative bg-white rounded-[24px] max-h-[90vh] overflow-y-auto shadow-[0_28px_60px_-20px_rgba(11,27,51,0.55)] border border-school-line/40">
+                <div className="px-5 sm:px-6 py-4 sm:py-5 bg-school-navy text-white flex items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-xs font-bold uppercase tracking-[0.08em] text-school-yellow flex items-center gap-1.5">
                       <Edit3 className="w-3.5 h-3.5" />
                       Edit Manual Nilai
                     </p>
-                    <h3 className="mt-1 text-lg font-extrabold leading-tight">
+                    <h3 className="mt-1 text-base sm:text-lg font-extrabold leading-tight break-words">
                       {editCell.student.full_name}
                     </h3>
-                    <p className="text-xs text-white/75 font-mono">
+                    <p className="text-xs text-white/75 font-mono truncate">
                       {editCell.student.participant_code} · {editCell.subject.display_name}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setEditCell(null)}
-                    className="p-1.5 rounded-full text-white/70 hover:text-white hover:bg-white/10"
+                    className="p-2 rounded-full text-white/70 hover:text-white hover:bg-white/10 shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveManual} className="p-6 space-y-4">
+                <form onSubmit={handleSaveManual} className="p-5 sm:p-6 space-y-4">
                   {editCell.cell && (
                     <p className="text-xs font-semibold text-school-muted bg-school-paper px-3.5 py-2.5 rounded-xl border border-school-line">
                       Nilai saat ini:{" "}
@@ -467,7 +488,7 @@ export default function RecapPage({
                         key={act}
                         type="button"
                         onClick={() => setEditAction(act)}
-                        className={`py-2 px-3 text-xs font-extrabold rounded-xl border-2 transition-colors ${
+                        className={`py-2.5 px-2.5 min-h-[44px] text-xs font-extrabold rounded-xl border-2 transition-colors ${
                           editAction === act
                             ? "bg-school-navy text-school-yellow border-school-navy"
                             : "bg-white text-school-navy border-school-line hover:border-school-navy/40"
@@ -485,12 +506,13 @@ export default function RecapPage({
                       </label>
                       <input
                         type="text"
+                        inputMode="decimal"
                         required
                         autoFocus
                         value={editValue}
                         onChange={(e) => setEditValue(e.target.value)}
                         placeholder="Contoh: 82.5"
-                        className="w-full px-4 py-2.5 font-mono text-base font-bold rounded-xl border-2 border-school-yellow bg-white text-school-navy focus:outline-none"
+                        className="w-full px-4 py-2.5 min-h-[44px] font-mono text-base font-bold rounded-xl border-2 border-school-yellow bg-white text-school-navy focus:outline-none"
                       />
                       <p className="mt-1 text-[11px] text-school-muted">
                         Nilai disimpan sebagai Nilai Real bersumber <code className="font-mono">MANUAL</code> (terlindungi dari timpa otomatis saat upload `.xls` berikutnya).
@@ -498,12 +520,12 @@ export default function RecapPage({
                     </div>
                   )}
 
-                  <div className="flex justify-end gap-2.5 pt-2">
+                  <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
                     <button
                       type="button"
                       onClick={() => setEditCell(null)}
                       disabled={savingEdit}
-                      className="px-5 py-2.5 text-xs font-extrabold rounded-full border-2 border-school-line text-school-navy hover:border-school-navy/40"
+                      className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] text-xs font-extrabold rounded-full border-2 border-school-line text-school-navy hover:border-school-navy/40"
                     >
                       Batal
                     </button>
@@ -511,6 +533,7 @@ export default function RecapPage({
                       type="submit"
                       loading={savingEdit}
                       disabled={savingEdit || (editAction === "SET_SCORE" && !editValue.trim())}
+                      className="w-full sm:w-auto justify-center min-h-[44px]"
                     >
                       Simpan Perubahan
                     </PrimaryPill>

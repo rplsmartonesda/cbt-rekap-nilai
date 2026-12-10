@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { Info, RotateCcw, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import Highlight from "../components/Highlight";
 import PrimaryPill from "../components/PrimaryPill";
 import ConfirmModal from "../components/ConfirmModal";
@@ -40,6 +40,7 @@ export default function ConversionPage({
   activeSession,
   isActive = true,
   dataVersion = 0,
+  embedded = false,
   onRefreshAll,
   onUnlockSession,
   onNotify,
@@ -282,12 +283,18 @@ export default function ConversionPage({
   }
 
   return (
-    <div className="space-y-8 animate-view-enter">
+    <div className={embedded ? "space-y-6" : "space-y-8 animate-view-enter"}>
       <section>
-        <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
-          Aturan <Highlight>Konversi</Highlight> Nilai
-        </h1>
-        <p className="mt-2.5 max-w-[68ch] text-sm sm:text-base leading-relaxed text-school-muted">
+        {embedded ? (
+          <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-[-0.02em] text-school-navy">
+            Aturan Konversi Nilai
+          </h2>
+        ) : (
+          <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
+            Aturan <Highlight>Konversi</Highlight> Nilai
+          </h1>
+        )}
+        <p className="mt-1.5 max-w-[68ch] text-xs sm:text-sm leading-relaxed text-school-muted">
           Konversi bersifat <strong>non-destruktif</strong> — nilai real di database tidak pernah berubah. Hierarki prioritas: <strong>Override Per Mapel</strong> &gt; <strong>Per Tingkat (X/XI/XII)</strong> &gt; <strong>Global</strong>.
         </p>
       </section>
@@ -684,7 +691,16 @@ export default function ConversionPage({
                 </div>
               </dl>
 
-              <div className="border border-school-line rounded-xl overflow-hidden">
+              {simResult.bypass_count > 0 && (
+                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-school-yellow-tint border border-school-yellow text-xs text-school-navy leading-relaxed">
+                  <Info className="w-4 h-4 mt-0.5 shrink-0 text-school-navy" strokeWidth={2.5} />
+                  <span>
+                    Terdapat <strong className="font-mono">{simResult.bypass_count}</strong> nilai bawaan Master (<code className="font-mono">MASTER_IMPORT</code>) yang otomatis melewati konversi agar tidak terkonversi ganda. Upload file <code className="font-mono">.xls</code> CBT untuk melihat simulasi konversi pada mapel ini.
+                  </span>
+                </div>
+              )}
+
+              <div className="border border-school-line rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-school-paper border-b border-school-line text-[11px] font-extrabold uppercase tracking-[0.05em] text-school-muted">

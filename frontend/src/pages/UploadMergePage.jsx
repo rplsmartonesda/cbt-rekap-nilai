@@ -97,7 +97,9 @@ export default function UploadMergePage({
     return (
       <div className="p-8 bg-white border rounded-2xl border-school-line text-center">
         <p className="text-base font-extrabold text-school-navy">Belum ada sesi ujian aktif.</p>
-        <p className="mt-1 text-sm text-school-muted">Buat sesi di tab Sesi & Master terlebih dahulu.</p>
+        <p className="mt-1 text-sm text-school-muted">
+          Buat atau pilih sesi di Pengaturan → Sesi, Master &amp; Mapel terlebih dahulu.
+        </p>
       </div>
     );
   }
@@ -243,7 +245,7 @@ export default function UploadMergePage({
       <div className={`relative ${isLocked ? "opacity-55 pointer-events-none select-none" : ""}`}>
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-2.5 -right-2.5 sm:-top-3 sm:-right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
+          className="hidden sm:block pointer-events-none absolute -top-2.5 -right-2.5 sm:-top-3 sm:-right-3 w-40 h-28 rounded-[28px] bg-school-yellow"
         />
         <section
           role="button"
@@ -437,19 +439,201 @@ export default function UploadMergePage({
             </dl>
           </div>
 
-          {/* Per-File Mapping & Inspection Table */}
+          {/* Per-File Mapping & Inspection (Desktop Table + Mobile Stacked Cards) */}
           <div className="bg-white border rounded-2xl border-school-line overflow-hidden">
-            <div className="px-5 py-3.5 bg-school-paper border-b border-school-line flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 bg-school-paper border-b border-school-line flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-school-navy flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4" />
-                Verifikasi Deteksi File & Mapping Mapel
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Verifikasi Deteksi File &amp; Mapping Mapel</span>
               </h3>
               <span className="text-xs font-semibold text-school-muted">
                 Ubah dropdown jika mapel ingin dipetakan ke kolom tertentu
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Stacked Cards (< md) */}
+            <div className="md:hidden divide-y divide-school-line">
+              {preview.files.map((f) => {
+                const gradeSubjects =
+                  (f.grade_level && preview.subjects_by_grade?.[f.grade_level]) || [];
+                const badge = MATCH_SOURCE_LABEL[f.subject_match_source] || MATCH_SOURCE_LABEL.unresolved;
+                const selectVal = f.mapped_subject_id ? String(f.mapped_subject_id) : "__NEW__";
+                const isOpen = expandedFile === f.input_index;
+                const hasNotes =
+                  f.warnings?.length > 0 ||
+                  f.errors?.length > 0 ||
+                  f.ambiguous_count > 0 ||
+                  f.code_heal_count > 0;
+
+                return (
+                  <div
+                    key={f.input_index}
+                    className={`p-4 space-y-3 transition-colors ${
+                      isOpen ? "bg-school-yellow-tint/35" : "bg-white"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-xs font-bold text-school-navy break-all">
+                          {f.filename}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-school-muted tabular-nums">
+                          {f.cbt_exported_at
+                            ? `Unduh CBT: ${formatJakartaFull(f.cbt_exported_at, { naiveAsJakarta: true })}`
+                            : "Tanpa timestamp"}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badge.cls}`}
+                      >
+                        {badge.text}
+                      </span>
+                    </div>
+
+                    {f.errors?.map((er) => (
+                      <p key={er} className="text-xs font-bold text-rose-700">
+                        {er}
+                      </p>
+                    ))}
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-school-muted mb-1">
+                          Tingkat
+                        </label>
+                        <select
+                          value={f.grade_level || ""}
+                          onChange={(e) => handleFileGradeChange(f.input_index, e.target.value)}
+                          className="w-full px-3 py-2 min-h-[42px] text-xs font-extrabold rounded-xl border border-school-line bg-white text-school-navy focus:outline-none focus:border-school-yellow"
+                        >
+                          {!f.grade_level && <option value="">Pilih...</option>}
+                          {GRADES.map((g) => (
+                            <option key={g} value={g}>
+                              KELAS {g}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-extrabold uppercase tracking-[0.06em] text-school-muted mb-1">
+                          Mapel Tujuan ({f.detected_subject || "—"})
+                        </label>
+                        <select
+                          value={selectVal}
+                          disabled={!f.grade_level || loadingPreview}
+                          onChange={(e) => handleFileSubjectChange(f, e.target.value)}
+                          className="w-full px-3 py-2 min-h-[42px] text-xs font-bold rounded-xl border-2 border-school-line bg-white text-school-navy focus:outline-none focus:border-school-yellow"
+                        >
+                          <option value="__NEW__">
+                            + Buat Kolom Baru: {f.detected_subject || "MAPEL BARU"}
+                          </option>
+                          {gradeSubjects.map((sb) => (
+                            <option key={sb.id} value={String(sb.id)}>
+                              {sb.display_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-bold tabular-nums">
+                        <span className="px-2 py-0.5 rounded-full bg-school-paper border border-school-line text-school-navy">
+                          {f.total_rows} baris
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+                          +{f.updated_followup} susulan
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700">
+                          {f.new_tu} TU
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setExpandedFile(isOpen ? null : f.input_index)}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px] rounded-full text-xs font-bold border transition-colors ${
+                          isOpen
+                            ? "bg-school-navy border-school-navy text-school-yellow"
+                            : hasNotes
+                              ? "bg-school-yellow-tint border-school-yellow text-school-navy"
+                              : "bg-school-paper border-school-line text-school-muted"
+                        }`}
+                      >
+                        {hasNotes && <Sparkles className="w-3 h-3" />}
+                        <span>{isOpen ? "Tutup" : "Lihat Detail"}</span>
+                        {isOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                      </button>
+                    </div>
+
+                    {isOpen && (
+                      <div className="p-3.5 rounded-xl bg-school-paper border border-school-yellow/70 space-y-2.5 text-xs">
+                        <div className="flex flex-wrap gap-1.5 font-bold tabular-nums">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-school-line text-school-navy">
+                            Cocok Kode: {f.matched_by_code}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-school-line text-school-navy">
+                            Fallback Nama: {f.matched_by_name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
+                            Nilai Baru: {f.new_scored}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-school-line text-school-navy">
+                            Dipertahankan: {f.preserved_count}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-school-line text-sky-800">
+                            Siswa Baru: {f.new_student_count}
+                          </span>
+                          {f.ambiguous_count > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-800">
+                              Konflik Ambigu: {f.ambiguous_count}
+                            </span>
+                          )}
+                        </div>
+
+                        {!hasNotes && (!f.new_students || f.new_students.length === 0) && (
+                          <p className="inline-flex items-center gap-1.5 text-emerald-800 font-semibold">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                            <span>File bersih tanpa peringatan maupun konflik nama.</span>
+                          </p>
+                        )}
+
+                        {f.warnings?.length > 0 && (
+                          <div className="p-2.5 rounded-xl bg-school-yellow-tint border border-school-yellow text-school-navy space-y-1">
+                            {f.warnings.map((w, i) => (
+                              <p key={i} className="font-semibold flex items-start gap-1.5">
+                                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                                <span>{w}</span>
+                              </p>
+                            ))}
+                          </div>
+                        )}
+
+                        {f.code_heals?.length > 0 && (
+                          <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
+                            <p className="font-extrabold">
+                              Auto-Heal: {f.code_heal_count} kode &amp; {f.class_heal_count} kelas korup.
+                            </p>
+                          </div>
+                        )}
+
+                        {f.ambiguous_rows?.length > 0 && (
+                          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-950">
+                            <p className="font-extrabold">
+                              {f.ambiguous_count} baris konflik nama kembar dilewati otomatis.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-school-line text-[11px] font-extrabold uppercase tracking-[0.06em] text-school-muted bg-white">
@@ -719,7 +903,7 @@ export default function UploadMergePage({
               loading={committing}
               disabled={isLocked || !preview.can_commit || committing || loadingPreview}
               onClick={handleCommit}
-              className="shrink-0"
+              className="w-full sm:w-auto justify-center min-h-[44px] shrink-0"
             >
               {committing ? "Menyimpan Merge..." : "Simpan & Merge Nilai"}
             </PrimaryPill>

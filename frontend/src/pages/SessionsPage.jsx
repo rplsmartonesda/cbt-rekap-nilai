@@ -40,6 +40,7 @@ export default function SessionsPage({
   overview,
   isActive = true,
   dataVersion = 0,
+  embedded = false,
   onRefreshAll,
   onOpenCreateSession,
   onRequestLockToggle,
@@ -268,21 +269,27 @@ export default function SessionsPage({
   const gradeStats = overview?.grades || [];
 
   return (
-    <div className="space-y-8 animate-view-enter">
+    <div className={embedded ? "space-y-6" : "space-y-8 animate-view-enter"}>
       {/* Page Hero + Stat Strip */}
-      <section className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
-            Sesi Ujian & <Highlight>Master</Highlight>
-          </h1>
-          <p className="mt-2.5 max-w-[60ch] text-sm sm:text-base leading-relaxed text-school-muted">
+          {embedded ? (
+            <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-[-0.02em] text-school-navy">
+              Sesi Ujian, Master &amp; Mapel
+            </h2>
+          ) : (
+            <h1 className="text-[clamp(1.85rem,3.6vw,2.75rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-school-navy">
+              Sesi Ujian &amp; <Highlight>Master</Highlight>
+            </h1>
+          )}
+          <p className="mt-1.5 max-w-[60ch] text-xs sm:text-sm leading-relaxed text-school-muted">
             Kelola event ujian di database lokal, import struktur siswa dari Master Excel
             (opsional), atau langsung mulai upload batch <code className="font-mono text-xs bg-school-navy/[0.07] px-1.5 py-0.5 rounded">.xls</code> CBT.
           </p>
         </div>
 
         {activeSession && (
-          <PrimaryPill type="button" onClick={() => onGoToTab("upload")}>
+          <PrimaryPill type="button" onClick={() => onGoToTab("upload")} className="self-start sm:self-auto">
             Lanjut Upload CBT (.xls)
           </PrimaryPill>
         )}

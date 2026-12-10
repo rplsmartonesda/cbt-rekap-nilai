@@ -95,7 +95,7 @@ export default function CreateSessionModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       {/* Backdrop */}
       <button
         type="button"
@@ -109,14 +109,14 @@ export default function CreateSessionModal({
         {/* Signature yellow backing */}
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-2.5 -right-2.5 w-32 h-24 rounded-[26px] bg-school-yellow"
+          className="hidden sm:block pointer-events-none absolute -top-2.5 -right-2.5 w-32 h-24 rounded-[26px] bg-school-yellow"
         />
 
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-session-modal-title"
-          className="relative overflow-hidden bg-white rounded-[24px] shadow-[0_28px_60px_-20px_rgba(11,27,51,0.55)] border border-school-line/40"
+          className="relative max-h-[90vh] overflow-y-auto bg-white rounded-[24px] shadow-[0_28px_60px_-20px_rgba(11,27,51,0.55)] border border-school-line/40"
         >
           {/* Navy Header */}
           <div className="relative px-6 pt-5 pb-5 text-white bg-school-navy">
@@ -196,7 +196,7 @@ export default function CreateSessionModal({
               </button>
 
               {showOptional && (
-                <div className="px-3.5 pb-3.5 pt-2 border-t border-school-line/70 grid grid-cols-2 gap-3 bg-white">
+                <div className="px-3.5 pb-3.5 pt-2 border-t border-school-line/70 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white">
                   <div>
                     <label
                       htmlFor="create-session-ay"
@@ -257,12 +257,12 @@ export default function CreateSessionModal({
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 pt-1">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="px-5 py-2.5 text-xs sm:text-sm font-extrabold transition-colors bg-white border-2 rounded-full border-school-line text-school-navy hover:border-school-navy/40 disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] text-xs sm:text-sm font-extrabold transition-colors bg-white border-2 rounded-full border-school-line text-school-navy hover:border-school-navy/40 disabled:opacity-50"
               >
                 Batal
               </button>
@@ -270,6 +270,7 @@ export default function CreateSessionModal({
                 type="submit"
                 loading={submitting}
                 disabled={!name.trim() || submitting}
+                className="w-full sm:w-auto justify-center min-h-[44px]"
               >
                 {submitting
                   ? "Menyimpan..."
