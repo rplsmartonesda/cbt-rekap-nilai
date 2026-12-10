@@ -22,6 +22,7 @@ export default function UpdateModal({
   open,
   systemInfo,
   updateInfo,
+  isLanClient = false,
   checking,
   onClose,
   onCheckNow,
@@ -271,7 +272,7 @@ export default function UpdateModal({
                 <span>{checking ? "Memeriksa..." : "Cek Pembaruan Sekarang"}</span>
               </button>
 
-              {isAvailable ? (
+              {isAvailable && !isLanClient ? (
                 <PrimaryPill
                   type="button"
                   icon={Download}

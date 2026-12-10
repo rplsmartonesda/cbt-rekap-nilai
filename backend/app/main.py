@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import conversions, exports, imports, recap, sessions, snapshots, system, updates
+from app.api import conversions, exports, imports, lan, recap, sessions, snapshots, system, updates
 from app.config import APP_NAME, APP_VERSION, get_db_path, get_static_dir
 from app.db.migrations import init_db
 
@@ -33,6 +33,8 @@ def create_app(
         openapi_url="/api/openapi.json",
     )
     app.state.db_path = resolved_db
+    app.state.lan_data_dir = resolved_db.parent
+    app.state.lan_manager = None
     app.state.staging_dir = Path(staging_dir) if staging_dir is not None else None
     app.state.allow_installer_launch = False
     app.state.desktop_shutdown_cb = None
@@ -91,6 +93,7 @@ def create_app(
 
     # Mount API routers
     app.include_router(system.router)
+    app.include_router(lan.router)
     app.include_router(updates.router)
     app.include_router(sessions.router)
     app.include_router(imports.router)

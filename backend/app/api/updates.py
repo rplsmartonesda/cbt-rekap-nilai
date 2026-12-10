@@ -6,7 +6,7 @@ import sys
 import threading
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.services.updater_service import (
@@ -37,6 +37,12 @@ def install_update_endpoint(
     body: UpdateInstallRequest,
     request: Request,
 ) -> dict[str, Any]:
+    if bool(getattr(request.state, "is_lan_client", False)):
+        raise HTTPException(
+            status_code=403,
+            detail="Instalasi pembaruan hanya dapat dijalankan langsung dari komputer server.",
+        )
+
     installer_path = download_and_verify_installer(
         download_url=body.download_url,
         expected_sha256=body.sha256,

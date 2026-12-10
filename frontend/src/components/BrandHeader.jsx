@@ -3,18 +3,22 @@ import {
   Check,
   ChevronDown,
   FolderKanban,
+  Globe,
   Lock,
+  LogOut,
   PauseCircle,
   Plus,
   Settings2,
   Sparkles,
   Unlock,
+  Wifi,
   WifiOff,
 } from "lucide-react";
 
 /**
  * White full-pill BrandHeader adapted from unlock/Brand.jsx, extended with
- * desktop Session Switcher pill, Lock status badge, and interactive version/update pill.
+ * desktop Session Switcher pill, Lock status badge, LAN Access control / LAN Browser mode,
+ * and interactive version/update pill. Touch-friendly on 768px-1200px tablets.
  */
 export default function BrandHeader({
   sessions,
@@ -22,13 +26,18 @@ export default function BrandHeader({
   activeTab,
   appVersion,
   updateInfo,
+  lanClient = null,
+  lanRunning = false,
   onSelectSession,
   onRequestLockToggle,
   onRequestDeactivate,
   onOpenCreateSession,
   onGoToSessions,
+  onOpenLanModal,
+  onLanLogout,
   onOpenUpdateModal,
 }) {
+  const isLanClient = Boolean(lanClient?.is_lan_client);
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -51,8 +60,8 @@ export default function BrandHeader({
   }, [menuOpen]);
 
   return (
-    <header className="relative z-40 w-full max-w-[1440px] px-4 pt-4 mx-auto sm:px-6 shrink-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 py-2 pl-2.5 pr-2.5 bg-white border rounded-full border-school-line sm:pl-3.5 sm:pr-3 shadow-[0_6px_20px_-12px_rgba(11,27,51,0.22)]">
+    <header className="relative z-40 w-full max-w-[1440px] px-3 sm:px-6 pt-3 sm:pt-4 mx-auto shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 py-2 pl-2.5 pr-2.5 bg-white border rounded-[24px] lg:rounded-full border-school-line sm:pl-3.5 sm:pr-3 shadow-[0_6px_20px_-12px_rgba(11,27,51,0.22)]">
         {/* Left: School Identity */}
         <div className="flex items-center min-w-0 gap-2.5 sm:gap-3">
           <img
@@ -76,14 +85,14 @@ export default function BrandHeader({
           />
         </div>
 
-        {/* Right: Session Switcher Pill + Offline & Version Badge */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Session Switcher Pill + LAN Access / LAN Mode + Offline & Version Badge */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="relative" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
-              className="inline-flex items-center gap-2 pl-3.5 pr-3 py-2 text-xs sm:text-sm font-extrabold rounded-full border border-school-line bg-school-paper text-school-navy hover:border-school-navy/40 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
+              className="inline-flex items-center gap-2 min-h-[38px] pl-3.5 pr-3 py-1.5 text-xs sm:text-sm font-extrabold rounded-full border border-school-line bg-school-paper text-school-navy hover:border-school-navy/40 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
             >
               <FolderKanban className="w-4 h-4 text-school-navy shrink-0" strokeWidth={2.25} />
               <span className="max-w-[170px] sm:max-w-[230px] truncate">
@@ -226,22 +235,83 @@ export default function BrandHeader({
             )}
           </div>
 
-          {updateInfo?.offline === true && (
+          {/* Desktop Host: LAN Access Config Button | LAN Browser: Mode Badge + Lock/Logout */}
+          {isLanClient ? (
+            <>
+              <span
+                title="Terhubung ke komputer server melalui Mode Akses LAN"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-900 text-xs font-extrabold select-none"
+              >
+                <Globe className="w-3.5 h-3.5 text-sky-700 shrink-0" strokeWidth={2.5} />
+                <span className="whitespace-nowrap">Mode Browser LAN</span>
+              </span>
+              {lanClient?.pin_required && onLanLogout && (
+                <button
+                  type="button"
+                  onClick={onLanLogout}
+                  title="Kunci sesi browser LAN & keluar ke gerbang PIN"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-white border border-school-line text-school-navy hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 text-xs font-extrabold transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                  <span className="whitespace-nowrap">Kunci / Keluar</span>
+                </button>
+              )}
+            </>
+          ) : (
+            onOpenLanModal && (
+              <button
+                type="button"
+                onClick={onOpenLanModal}
+                title={
+                  lanRunning
+                    ? "Mode Akses LAN sedang AKTIF — klik untuk melihat QR Code & pengaturan"
+                    : "Buka pengaturan Mode Akses LAN (Wi-Fi Sekolah)"
+                }
+                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40 ${
+                  lanRunning
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100"
+                    : "bg-school-paper border-school-line text-school-navy hover:border-school-navy/40"
+                }`}
+              >
+                <span className="relative flex w-2 h-2 shrink-0">
+                  {lanRunning && (
+                    <span className="absolute inline-flex w-full h-full rounded-full opacity-75 animate-ping bg-emerald-500" />
+                  )}
+                  <span
+                    className={`relative inline-flex w-2 h-2 rounded-full ${
+                      lanRunning ? "bg-emerald-500" : "bg-school-muted/40"
+                    }`}
+                  />
+                </span>
+                <Wifi className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                <span className="whitespace-nowrap">Akses LAN</span>
+              </button>
+            )
+          )}
+
+          {!isLanClient && updateInfo?.offline === true && (
             <span
               title="Mode offline — database SQLite lokal tetap aktif 100%"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-school-paper border border-school-line text-school-muted text-xs font-extrabold select-none"
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-school-paper border border-school-line text-school-muted text-xs font-extrabold select-none"
             >
               <WifiOff className="w-3.5 h-3.5" strokeWidth={2.5} />
               <span>Offline</span>
             </span>
           )}
 
-          {updateInfo?.update_available ? (
+          {isLanClient ? (
+            <span
+              title="Versi CBT Rekap Nilai pada komputer server"
+              className="px-2.5 py-1.5 rounded-full bg-school-navy text-school-yellow font-mono text-[11px] font-bold tabular-nums select-none"
+            >
+              v{appVersion || "0.1.0"}
+            </span>
+          ) : updateInfo?.update_available ? (
             <button
               type="button"
               onClick={onOpenUpdateModal}
               title={`Pembaruan v${updateInfo.latest_version} tersedia — klik untuk melihat detail`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-school-yellow text-school-navy font-extrabold text-xs hover:bg-school-yellow-hover transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-school-yellow text-school-navy font-extrabold text-xs hover:bg-school-yellow-hover transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
             >
               <span className="relative flex w-2 h-2 shrink-0">
                 <span className="absolute inline-flex w-full h-full rounded-full opacity-75 animate-ping bg-school-navy" />
@@ -255,7 +325,7 @@ export default function BrandHeader({
               type="button"
               onClick={onOpenUpdateModal}
               title="Info aplikasi & cek pembaruan"
-              className="px-2.5 py-1.5 rounded-full bg-school-navy text-school-yellow hover:bg-school-navy-2 font-mono text-[11px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
+              className="min-h-[36px] px-3 py-1.5 rounded-full bg-school-navy text-school-yellow hover:bg-school-navy-2 font-mono text-[11px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40"
             >
               v{appVersion || "0.1.0"}
             </button>

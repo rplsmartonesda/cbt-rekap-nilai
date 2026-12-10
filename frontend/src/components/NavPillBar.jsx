@@ -49,9 +49,9 @@ export default function NavPillBar({
     >
       <nav
         aria-label="Navigasi utama"
-        className="w-full max-w-[1440px] px-4 mx-auto sm:px-6 flex items-center justify-between gap-3"
+        className="w-full max-w-[1440px] px-3 mx-auto sm:px-6 flex items-center justify-between gap-3"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {/* Compact emblem fades in cleanly once BrandHeader scrolls out of view */}
           {isSticky && (
             <button
@@ -68,44 +68,46 @@ export default function NavPillBar({
             </button>
           )}
 
-          <div className="inline-flex flex-wrap items-center gap-1 p-1.5 bg-white border rounded-2xl sm:rounded-full border-school-line shadow-[0_6px_18px_-14px_rgba(11,27,51,0.22)]">
-            {TABS.map(({ id, label, Icon }) => {
-              const isActive = activeTab === id;
-              const isLocked = disabled && id !== "sessions";
-              const badge = badges[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={isLocked}
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => onChange(id)}
-                  className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-xs sm:text-sm font-extrabold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40 ${
-                    isActive
-                      ? "bg-school-navy text-white"
-                      : isLocked
-                        ? "text-school-muted/45 cursor-not-allowed"
-                        : "text-school-muted hover:text-school-navy hover:bg-school-paper"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" strokeWidth={2.25} />
-                  <span>{label}</span>
-                  {badge !== undefined && badge !== null && badge !== 0 && (
-                    <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold tabular-nums ${
-                        isActive
-                          ? "bg-school-yellow text-school-navy"
-                          : id === "upload"
+          <div className="max-w-full overflow-x-auto no-scrollbar rounded-full">
+            <div className="inline-flex flex-nowrap items-center gap-1 p-1.5 bg-white border rounded-full border-school-line shadow-[0_6px_18px_-14px_rgba(11,27,51,0.22)]">
+              {TABS.map(({ id, label, Icon }) => {
+                const isActive = activeTab === id;
+                const isLocked = disabled && id !== "sessions";
+                const badge = badges[id];
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={isLocked}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => onChange(id)}
+                    className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold whitespace-nowrap transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-school-yellow/40 ${
+                      isActive
+                        ? "bg-school-navy text-white"
+                        : isLocked
+                          ? "text-school-muted/45 cursor-not-allowed"
+                          : "text-school-muted hover:text-school-navy hover:bg-school-paper"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" strokeWidth={2.25} />
+                    <span>{label}</span>
+                    {badge !== undefined && badge !== null && badge !== 0 && (
+                      <span
+                        className={`text-[11px] px-2 py-0.5 rounded-full font-extrabold tabular-nums ${
+                          isActive
                             ? "bg-school-yellow text-school-navy"
-                            : "bg-school-paper text-school-muted"
-                      }`}
-                    >
-                      {badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                            : id === "upload"
+                              ? "bg-school-yellow text-school-navy"
+                              : "bg-school-paper text-school-muted"
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

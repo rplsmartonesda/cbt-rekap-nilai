@@ -30,6 +30,8 @@ from app.config import (  # noqa: E402
     is_frozen,
 )
 from app.main import create_app  # noqa: E402
+from app.services.lan_server import LanServerManager  # noqa: E402
+from app.services.lan_service import load_lan_config  # noqa: E402
 
 MUTEX_NAME = "Global\\CBTRekapNilaiSingleInstanceMutex"
 ERROR_ALREADY_EXISTS = 183
@@ -378,6 +380,7 @@ def main(argv: list[str] | None = None) -> int:
 
     server: uvicorn.Server | None = None
     server_thread: threading.Thread | None = None
+    lan_manager: LanServerManager | None = None
     window_ref: dict[str, Any] = {"window": None}
 
     try:
@@ -410,6 +413,8 @@ def main(argv: list[str] | None = None) -> int:
 
         def _shutdown_desktop() -> None:
             allow_close["ok"] = True
+            if lan_manager is not None:
+                lan_manager.stop()
             if server is not None:
                 server.should_exit = True
             win = window_ref.get("window")
@@ -422,6 +427,13 @@ def main(argv: list[str] | None = None) -> int:
         app.state.allow_installer_launch = True
         app.state.desktop_shutdown_cb = _shutdown_desktop
 
+        lan_data_dir = app.state.lan_data_dir
+        lan_manager = LanServerManager(
+            app,
+            lambda: load_lan_config(data_dir=lan_data_dir),
+        )
+        app.state.lan_manager = lan_manager
+
         server_thread = threading.Thread(target=server.run, name="uvicorn-local", daemon=True)
         server_thread.start()
 
@@ -432,6 +444,15 @@ def main(argv: list[str] | None = None) -> int:
                 error=True,
             )
             return 1
+
+        # Auto-start secondary LAN listener if enabled in lan_config.json (never crashes desktop if port busy)
+        if smoke_delay is None:
+            try:
+                lan_cfg = load_lan_config(data_dir=lan_data_dir)
+                if lan_cfg.enabled:
+                    lan_manager.apply_config(lan_cfg)
+            except Exception:
+                pass
 
         import webview
 
@@ -464,6 +485,8 @@ def main(argv: list[str] | None = None) -> int:
             return False
 
         def _on_closed() -> None:
+            if lan_manager is not None:
+                lan_manager.stop()
             if server is not None:
                 server.should_exit = True
 
@@ -504,6 +527,8 @@ def main(argv: list[str] | None = None) -> int:
 
         return 0
     finally:
+        if lan_manager is not None:
+            lan_manager.stop()
         if server is not None:
             server.should_exit = True
         if server_thread is not None and server_thread.is_alive():

@@ -6,6 +6,8 @@ import ToastBanner from "./components/ToastBanner";
 import UpdateModal from "./components/UpdateModal";
 import ConfirmModal from "./components/ConfirmModal";
 import CreateSessionModal from "./components/CreateSessionModal";
+import LanPinGate from "./components/LanPinGate";
+import LanAccessModal from "./components/LanAccessModal";
 import WelcomeSplash, { WELCOME_HIDE_KEY } from "./components/WelcomeSplash";
 import SessionsPage from "./pages/SessionsPage";
 import UploadMergePage from "./pages/UploadMergePage";
@@ -17,10 +19,13 @@ import {
   checkForUpdates,
   confirmCloseDesktopApp,
   deactivateSession,
+  getLanClientStatus,
+  getLanConfig,
   getSessionOverview,
   getSystemInfo,
   listSessions,
   lockSession,
+  logoutLanSession,
   unlockSession,
 } from "./lib/api";
 
@@ -37,6 +42,17 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  // LAN Access state (Host vs LAN Browser/Tablet)
+  const [lanChecked, setLanChecked] = useState(false);
+  const [lanClient, setLanClient] = useState({
+    is_lan_client: false,
+    pin_required: false,
+    authenticated: true,
+  });
+  const [lanPinNotice, setLanPinNotice] = useState("");
+  const [lanRunning, setLanRunning] = useState(false);
+  const [lanModalOpen, setLanModalOpen] = useState(false);
 
   const [welcomeOpen, setWelcomeOpen] = useState(() => {
     try {
@@ -138,12 +154,70 @@ export default function App() {
     [notify],
   );
 
+  // Boot sequence: verify LAN client status first before loading protected session APIs
   useEffect(() => {
-    refreshAll();
+    let cancelled = false;
+    getLanClientStatus()
+      .then((status) => {
+        if (cancelled) return;
+        setLanClient(status);
+        setLanChecked(true);
+        const needsPin = Boolean(
+          status?.is_lan_client && status?.pin_required && !status?.authenticated,
+        );
+        if (needsPin) {
+          setBooting(false);
+        } else {
+          refreshAll();
+          if (!status?.is_lan_client) {
+            getLanConfig()
+              .then((cfg) => {
+                if (!cancelled) setLanRunning(Boolean(cfg?.running));
+              })
+              .catch(() => {});
+          }
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLanChecked(true);
+        refreshAll();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [refreshAll]);
 
-  // Silent background update check on startup (never interrupts offline usage)
+  // Listen for 401 LAN_PIN_REQUIRED (e.g. when server proctor changes PIN while tablet is open)
   useEffect(() => {
+    const onPinRequired = () => {
+      setLanClient((prev) => ({ ...prev, is_lan_client: true, pin_required: true, authenticated: false }));
+      setLanPinNotice("PIN akses LAN telah diubah di komputer server atau sesi telah kedaluwarsa. Masukkan PIN terbaru.");
+    };
+    window.addEventListener("cbt:lan-pin-required", onPinRequired);
+    return () => window.removeEventListener("cbt:lan-pin-required", onPinRequired);
+  }, []);
+
+  const handleLanAuthenticated = useCallback(async () => {
+    setLanPinNotice("");
+    setLanClient((prev) => ({ ...prev, authenticated: true }));
+    setBooting(true);
+    await refreshAll();
+  }, [refreshAll]);
+
+  const handleLanLogout = useCallback(async () => {
+    try {
+      await logoutLanSession();
+    } catch {
+      // ignore error and force back to PIN gate
+    }
+    setLanPinNotice("Sesi browser LAN telah dikunci. Masukkan PIN untuk masuk kembali.");
+    setLanClient((prev) => ({ ...prev, authenticated: false }));
+  }, []);
+
+  // Silent background update check on startup (Desktop Host only; never interrupts offline usage)
+  useEffect(() => {
+    if (!lanChecked || lanClient?.is_lan_client) return;
     let cancelled = false;
     checkForUpdates()
       .then((info) => {
@@ -153,7 +227,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lanChecked, lanClient?.is_lan_client]);
 
   const handleCheckUpdateNow = useCallback(async () => {
     setCheckingUpdate(true);
@@ -250,6 +324,19 @@ export default function App() {
     export: overview?.batches_count || 0,
   };
 
+  const needsLanPin =
+    lanChecked &&
+    Boolean(lanClient?.is_lan_client && lanClient?.pin_required && !lanClient?.authenticated);
+
+  if (needsLanPin) {
+    return (
+      <LanPinGate
+        notice={lanPinNotice}
+        onAuthenticated={handleLanAuthenticated}
+      />
+    );
+  }
+
   return (
     <div className="min-h-[100dvh] w-full bg-school-paper text-school-navy flex flex-col font-sans selection:bg-school-yellow selection:text-school-navy">
       <BrandHeader
@@ -258,11 +345,15 @@ export default function App() {
         activeTab={activeTab}
         appVersion={systemInfo?.app_version || "0.1.0"}
         updateInfo={updateInfo}
+        lanClient={lanClient}
+        lanRunning={lanRunning}
         onSelectSession={handleSelectSession}
         onRequestLockToggle={handleRequestLockToggle}
         onRequestDeactivate={(s) => setDeactivateTarget(s)}
         onOpenCreateSession={() => setCreateSessionOpen(true)}
         onGoToSessions={() => handleChangeTab("sessions")}
+        onOpenLanModal={() => setLanModalOpen(true)}
+        onLanLogout={handleLanLogout}
         onOpenUpdateModal={() => setUpdateModalOpen(true)}
       />
 
@@ -453,11 +544,21 @@ export default function App() {
         open={updateModalOpen}
         systemInfo={systemInfo}
         updateInfo={updateInfo}
+        isLanClient={Boolean(lanClient?.is_lan_client)}
         checking={checkingUpdate}
         onClose={() => setUpdateModalOpen(false)}
         onCheckNow={handleCheckUpdateNow}
         onNotify={notify}
       />
+
+      {!lanClient?.is_lan_client && (
+        <LanAccessModal
+          open={lanModalOpen}
+          onClose={() => setLanModalOpen(false)}
+          onStatusChange={(cfg) => setLanRunning(Boolean(cfg?.running))}
+          onNotify={notify}
+        />
+      )}
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </div>

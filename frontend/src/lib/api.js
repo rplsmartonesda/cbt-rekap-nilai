@@ -23,7 +23,11 @@ async function requestJson(path, options = {}) {
 
   let res;
   try {
-    res = await fetch(`${BASE}${path}`, { ...options, headers });
+    res = await fetch(`${BASE}${path}`, {
+      credentials: "same-origin",
+      ...options,
+      headers,
+    });
   } catch {
     throw new ApiError("Backend lokal tidak dapat dihubungi. Pastikan aplikasi berjalan normal.", 0);
   }
@@ -33,6 +37,14 @@ async function requestJson(path, options = {}) {
   const payload = isJson ? await res.json().catch(() => null) : null;
 
   if (!res.ok) {
+    if (
+      res.status === 401 &&
+      payload &&
+      payload.code === "LAN_PIN_REQUIRED" &&
+      typeof window !== "undefined"
+    ) {
+      window.dispatchEvent(new CustomEvent("cbt:lan-pin-required"));
+    }
     const detail =
       (payload && (payload.detail || payload.message)) ||
       `Permintaan gagal (HTTP ${res.status}).`;
@@ -50,6 +62,26 @@ export const checkForUpdates = () => requestJson("/api/system/updates/check");
 export const installUpdate = (payload) =>
   requestJson("/api/system/updates/install", {
     method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+// ---------------------------------------------------------------------------
+// LAN Access (Wi-Fi / Intranet Sekolah)
+// ---------------------------------------------------------------------------
+export const getLanClientStatus = () => requestJson("/api/system/lan/client-status");
+export const verifyLanPin = (pin) =>
+  requestJson("/api/system/lan/verify-pin", {
+    method: "POST",
+    body: JSON.stringify({ pin }),
+  });
+export const logoutLanSession = () =>
+  requestJson("/api/system/lan/logout", {
+    method: "POST",
+  });
+export const getLanConfig = () => requestJson("/api/system/lan/config");
+export const updateLanConfig = (payload) =>
+  requestJson("/api/system/lan/config", {
+    method: "PUT",
     body: JSON.stringify(payload),
   });
 
@@ -275,6 +307,7 @@ export async function exportSessionExcel(sessionId, { export_mode, grades, highl
   try {
     res = await fetch(`${BASE}/api/sessions/${sessionId}/export`, {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ export_mode, grades, highlight_tu }),
     });
@@ -284,6 +317,14 @@ export async function exportSessionExcel(sessionId, { export_mode, grades, highl
 
   if (!res.ok) {
     const payload = await res.json().catch(() => null);
+    if (
+      res.status === 401 &&
+      payload &&
+      payload.code === "LAN_PIN_REQUIRED" &&
+      typeof window !== "undefined"
+    ) {
+      window.dispatchEvent(new CustomEvent("cbt:lan-pin-required"));
+    }
     throw new ApiError(
       (payload && payload.detail) || `Gagal export Excel (HTTP ${res.status}).`,
       res.status,
