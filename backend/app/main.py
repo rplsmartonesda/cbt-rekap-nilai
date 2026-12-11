@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import conversions, exports, imports, lan, recap, sessions, snapshots, system, updates
+from app.api import attendance, conversions, exports, imports, lan, recap, sessions, snapshots, system, updates
 from app.config import APP_NAME, APP_VERSION, get_db_path, get_static_dir
 from app.db.migrations import init_db
 
@@ -98,6 +98,7 @@ def create_app(
     app.include_router(sessions.router)
     app.include_router(imports.router)
     app.include_router(recap.router)
+    app.include_router(attendance.router)
     app.include_router(conversions.router)
     app.include_router(exports.router)
     app.include_router(snapshots.router)

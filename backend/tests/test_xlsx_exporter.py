@@ -103,7 +103,7 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
 
     # 1. Mode CONVERTED (3 sheets)
     res_conv = export_session_xlsx(db_conn, session_id, export_mode="CONVERTED", highlight_tu=True)
-    assert res_conv.sheet_names == ["KELAS X", "KELAS XI", "KELAS XII"]
+    assert res_conv.sheet_names == ["KELAS X", "KELAS XI", "KELAS XII", "Rekap TU"]
 
     wb = openpyxl.load_workbook(BytesIO(res_conv.content))
     ws_x = wb["KELAS X"]
@@ -154,7 +154,7 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
 
     # 2. Mode REAL (3 sheets, float for .5 decimal)
     res_real = export_session_xlsx(db_conn, session_id, export_mode="REAL")
-    assert res_real.sheet_names == ["KELAS X", "KELAS XI", "KELAS XII"]
+    assert res_real.sheet_names == ["KELAS X", "KELAS XI", "KELAS XII", "Rekap TU"]
     wb_real = openpyxl.load_workbook(BytesIO(res_real.content))
     ws_xr = wb_real["KELAS X"]
     assert ws_xr["E3"].value == 72.5
@@ -173,6 +173,7 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
         "KELAS X (REAL)",
         "KELAS XI (REAL)",
         "KELAS XII (REAL)",
+        "Rekap TU",
     ]
     assert out_file.is_file()
     assert out_file.stat().st_size == len(res_both.content)

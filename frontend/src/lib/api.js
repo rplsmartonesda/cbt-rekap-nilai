@@ -227,6 +227,21 @@ export const getGradeRecap = (sessionId, gradeLevel, params = {}) => {
   return requestJson(`/api/sessions/${sessionId}/recap/${gradeLevel}${suffix}`);
 };
 
+export const getAttendancePreview = (sessionId) =>
+  requestJson(`/api/sessions/${sessionId}/attendance`);
+
+export const uploadAttendance = (sessionId, file) => {
+  const form = new FormData();
+  form.append("file", file);
+  return requestJson(`/api/sessions/${sessionId}/attendance`, { method: "POST", body: form });
+};
+
+export const applyAttendance = (sessionId, revision, selectionKeys) =>
+  requestJson(`/api/sessions/${sessionId}/attendance/apply`, {
+    method: "POST",
+    body: JSON.stringify({ revision, selection_keys: selectionKeys }),
+  });
+
 export const manualEditScore = (sessionId, payload) =>
   requestJson(`/api/sessions/${sessionId}/scores/manual`, {
     method: "PATCH",

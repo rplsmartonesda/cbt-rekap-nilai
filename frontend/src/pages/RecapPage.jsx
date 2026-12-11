@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Edit3, Eraser, Maximize2, Minimize2, Plus, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import PrimaryPill from "../components/PrimaryPill";
 import LockedBanner from "../components/LockedBanner";
+import AttendancePanel from "../components/AttendancePanel";
 import { createSubject, getGradeRecap, manualEditScore, moveRecapRows, reorderSubjects, saveRecapStyles } from "../lib/api";
 import { isDarkHexColor } from "../lib/colors";
 
@@ -463,6 +464,18 @@ export default function RecapPage({
         detail="Edit manual sel nilai dinonaktifkan selama sesi terkunci. Filter kelas, pencarian, dan toggle Real/Konversi tetap aktif penuh."
       />
 
+      {!fullscreen && (
+        <AttendancePanel
+          key={activeSession.id}
+          sessionId={activeSession.id}
+          isLocked={isLocked}
+          isActive={isActive}
+          dataVersion={dataVersion}
+          onChange={onRefreshAll}
+          onNotify={onNotify}
+        />
+      )}
+
       {!isLocked && !fullscreen && (
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -730,6 +743,10 @@ export default function RecapPage({
                   <th className={`px-3 py-3 text-left font-extrabold border-r border-white/10 min-w-[9rem] sm:min-w-[10.5rem] ${fullscreen ? "hidden sm:table-cell" : ""}`}>
                     Kelas
                   </th>
+                  <th scope="col" title="Jumlah status TU yang tersimpan per mapel"
+                    className="min-w-[5rem] border-r border-white/10 px-3 py-3 text-center font-extrabold">
+                    Total TU
+                  </th>
                   {data.subjects.map((sb, columnIndex) => (
                     <th
                       key={sb.id}
@@ -770,6 +787,11 @@ export default function RecapPage({
                     </td>
                     <td style={cssStyle(visibleStyle(data.formatting, row.student_id, null))} className={`px-3 py-2 text-school-muted whitespace-nowrap border-r border-school-line ${fullscreen ? "hidden sm:table-cell" : ""}`}>
                       {row.class_label_raw}
+                    </td>
+                    <td title={row.tu_subjects.join(", ")}
+                      style={cssStyle(visibleStyle(data.formatting, row.student_id, null))}
+                      className={`border-r border-school-line px-3 py-2 text-center font-bold tabular-nums ${row.tu_count ? "text-rose-800" : "text-school-muted"}`}>
+                      {row.tu_count}
                     </td>
 
                     {data.subjects.map((sb, columnIndex) => {

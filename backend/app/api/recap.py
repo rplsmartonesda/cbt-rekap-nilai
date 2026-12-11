@@ -19,6 +19,7 @@ from app.schemas.api import (
     RecapStyleRequest,
     RecapViewMode,
 )
+from app.services.attendance import list_tu_subjects
 from app.services.conversion import (
     ScoreInput,
     convert_subject_scores,
@@ -182,9 +183,11 @@ def get_grade_recap(
                 "is_zero_as_tu": conv.is_zero_as_tu if view_mode == "CONVERTED" else False,
             }
 
+    tu_subjects = list_tu_subjects(conn, session_id, grade_level)
     rows_out: list[dict[str, Any]] = []
     for idx, st in enumerate(students, start=1):
         st_id = int(st["id"])
+        student_tu = tu_subjects.get(st_id, [])
         cells: dict[str, dict[str, Any]] = {}
         for subj_id in subj_ids:
             cell = cell_lookup.get((st_id, subj_id))
@@ -198,6 +201,8 @@ def get_grade_recap(
                 "full_name": str(st["full_name"]),
                 "class_label_raw": str(st["class_label_raw"]),
                 "class_name": str(st["class_name"]),
+                "tu_count": len(student_tu),
+                "tu_subjects": student_tu,
                 "cells": cells,
             }
         )

@@ -12,10 +12,12 @@ from pathlib import Path
 from typing import Literal
 
 import openpyxl
+from openpyxl.cell import Cell
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.views import Selection
 
+from app.services.attendance import list_tu_subjects, load_attendance_preview
 from app.services.conversion import (
     ScoreInput,
     convert_subject_scores,
@@ -398,6 +400,62 @@ def _build_score_matrix(
     return matrix
 
 
+def _append_report_row(ws, values) -> None:
+    cells = [Cell(ws, value=value) for value in values]
+    for cell in cells:
+        if isinstance(cell.value, str):
+            cell.data_type = "s"
+        cell.font = _FONT_DATA
+        cell.alignment = _ALIGN_LEFT
+    ws.append(cells)
+
+
+def _format_report(ws, widths: tuple[int, ...], *, header_row: int = 1) -> None:
+    for col, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(col)].width = width
+    for cell in ws[header_row]:
+        cell.font = _FONT_HEADER
+        cell.fill = _FILL_HEADER
+    ws.row_dimensions[header_row].height = 22
+    ws.freeze_panes = f"A{header_row + 1}"
+    ws.auto_filter.ref = f"A{header_row}:{get_column_letter(len(widths))}{ws.max_row}"
+
+
+def _write_tu_summary(wb, conn: sqlite3.Connection, session_id: int, grade_data: dict) -> str:
+    ws = wb.create_sheet("Rekap TU")
+    _append_report_row(ws, ["Tingkat", "Kelas", "Kode Peserta", "Nama Siswa", "Total TU", "Rincian TU"])
+    for grade, (students, _) in grade_data.items():
+        tu_subjects = list_tu_subjects(conn, session_id, grade)
+        for student in students:
+            subjects = tu_subjects.get(student["id"], [])
+            _append_report_row(ws, [
+                grade, student["class_name"], student["participant_code"], student["full_name"],
+                len(subjects), ", ".join(subjects),
+            ])
+    _format_report(ws, (12, 18, 18, 39, 13, 78))
+    return ws.title
+
+
+def _write_attendance_comparison(wb, preview: dict, selected_grades: list[str]) -> str:
+    ws = wb.create_sheet("Sinkronisasi TU")
+    _append_report_row(ws, ["File ketidakhadiran", preview["filename"]])
+    ws.merge_cells("B1:K1")
+    _append_report_row(ws, [
+        "Tingkat", "Kelas", "Kode Peserta", "Nama Siswa", "Tanggal di File", "Mapel di File / CBT",
+        "Status CBT", "Tanda di File", "Hasil", "Keterangan", "Catatan di File", "Sheet Sumber",
+    ])
+    for row in preview["rows"]:
+        if row["grade"] not in selected_grades:
+            continue
+        _append_report_row(ws, [
+            row["grade"], row["class_name"], row["code"], row["name"], row["date"], row["subject"],
+            {"TU": "TU", "SCORED": "Ada nilai"}.get(row["cbt_status"], ""), row["mark"], row["status_label"],
+            row["reason"], row["note"], row["sheet"],
+        ])
+    _format_report(ws, (12, 18, 18, 38, 18, 36, 16, 14, 22, 76, 45, 15), header_row=2)
+    return ws.title
+
+
 def export_session_xlsx(
     conn: sqlite3.Connection,
     session_id: int,
@@ -438,7 +496,7 @@ def export_session_xlsx(
     for g in selected_grades:
         students = conn.execute(
             """
-            SELECT id, participant_code, full_name, class_label_raw
+            SELECT id, participant_code, full_name, class_label_raw, class_name
             FROM students
             WHERE session_id = ? AND grade_level = ?
             ORDER BY sort_order, id
@@ -526,6 +584,11 @@ def export_session_xlsx(
                     effective_style(styles, student_id, int(subject["id"])),
                 )
         sheet_names.append(sheet_title)
+
+    sheet_names.append(_write_tu_summary(wb, conn, session_id, grade_data))
+    attendance = load_attendance_preview(conn, session_id)
+    if attendance is not None:
+        sheet_names.append(_write_attendance_comparison(wb, attendance, selected_grades))
 
     buf = BytesIO()
     wb.save(buf)

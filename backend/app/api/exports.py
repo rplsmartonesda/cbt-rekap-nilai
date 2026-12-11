@@ -46,6 +46,7 @@ def _get_latest_data_change_at(conn: sqlite3.Connection, session_id: int) -> str
         "SELECT MAX(created_at) FROM import_batches WHERE session_id = ?",
         "SELECT MAX(updated_at) FROM scores WHERE session_id = ?",
         "SELECT MAX(updated_at) FROM conversion_rules WHERE session_id = ?",
+        "SELECT uploaded_at FROM attendance_workbooks WHERE session_id = ?",
     ]
     for sql in queries:
         row = conn.execute(sql, (session_id,)).fetchone()
@@ -171,7 +172,7 @@ def export_xlsx(
             actual_saved_path,
             json.dumps(res.sheet_names, ensure_ascii=False),
             len(res.content),
-            datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            datetime.now(timezone.utc).isoformat(),
         ),
     )
     conn.commit()

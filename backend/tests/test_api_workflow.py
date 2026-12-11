@@ -196,6 +196,7 @@ def test_full_api_workflow_with_real_samples(tmp_path: Path, sample_data_dir: Pa
         "KELAS X (REAL)",
         "KELAS XI (REAL)",
         "KELAS XII (REAL)",
+        "Rekap TU",
     ]
     assert wb["KELAS X"]["E2"].value == "INDONESIA"
     assert wb["KELAS X (REAL)"]["E3"].value == 95

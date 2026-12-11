@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.db.connection import open_db
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 MIGRATION_V1_SQL = """
 -- 1. Sesi / Event Ujian (mis. "PAS Ganjil 26/27")
@@ -227,6 +227,17 @@ CREATE TABLE IF NOT EXISTS recap_cell_styles (
 """
 
 
+MIGRATION_V6_SQL = """
+CREATE TABLE IF NOT EXISTS attendance_workbooks (
+    session_id INTEGER PRIMARY KEY REFERENCES exam_sessions(id) ON DELETE CASCADE,
+    revision TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    records_json TEXT NOT NULL,
+    uploaded_at TEXT NOT NULL
+);
+"""
+
+
 def get_schema_version(conn: sqlite3.Connection) -> int:
     """Return the current SQLite PRAGMA user_version."""
     row = conn.execute("PRAGMA user_version;").fetchone()
@@ -274,6 +285,12 @@ def run_migrations(conn: sqlite3.Connection) -> int:
         conn.execute("PRAGMA user_version = 5;")
         conn.commit()
         current = 5
+
+    if current < 6:
+        conn.executescript(MIGRATION_V6_SQL)
+        conn.execute("PRAGMA user_version = 6;")
+        conn.commit()
+        current = 6
 
     return current
 

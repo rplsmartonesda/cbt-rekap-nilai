@@ -38,7 +38,7 @@ const EXPORT_MODE_META = {
     cls: "bg-school-paper text-school-navy border border-school-line",
   },
   BOTH: {
-    label: "Keduanya (6 Sheet)",
+    label: "Konversi + Real",
     cls: "bg-school-navy text-school-yellow",
   },
 };
@@ -283,9 +283,9 @@ export default function ExportHistoryPage({
 
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              ["CONVERTED", "Nilai Konversi", "3 Sheet (KELAS X, XI, XII)"],
-              ["REAL", "Nilai Real", "3 Sheet nilai asli CBT"],
-              ["BOTH", "Keduanya (Konversi + Real)", "6 Sheet dalam 1 file .xlsx"],
+              ["CONVERTED", "Nilai Konversi", "Satu sheet nilai konversi per tingkat"],
+              ["REAL", "Nilai Real", "Satu sheet nilai asli CBT per tingkat"],
+              ["BOTH", "Keduanya (Konversi + Real)", "Dua sheet nilai per tingkat"],
             ].map(([mode, title, desc]) => {
               const active = exportMode === mode;
               return (
@@ -311,7 +311,7 @@ export default function ExportHistoryPage({
           <div className="flex flex-col gap-5 pt-4 border-t border-white/15 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs sm:text-sm font-bold">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-white/65 uppercase text-[11px] tracking-[0.06em]">Sheet:</span>
+                <span className="text-white/65 uppercase text-[11px] tracking-[0.06em]">Tingkat</span>
                 {GRADES.map((g) => {
                   const checked = selectedGrades.includes(g);
                   return (
@@ -380,11 +380,15 @@ export default function ExportHistoryPage({
             </PrimaryPill>
           </div>
 
+          <p className="text-xs text-white/75">
+            Rekap TU ikut setiap ekspor. Sinkronisasi TU ikut jika file ketidakhadiran sudah diunggah.
+          </p>
+
           {hasNewerChanges && exportLogs.length > 0 && (
             <div className="flex items-start gap-2.5 px-4 py-3 rounded-2xl bg-school-yellow/15 border border-school-yellow/45 text-school-yellow-tint text-xs sm:text-sm font-semibold">
               <AlertTriangle className="w-4 h-4 text-school-yellow mt-0.5 shrink-0" strokeWidth={2.5} />
               <span>
-                Ada perubahan nilai atau aturan konversi sejak export terakhir (
+                Ada perubahan data sesi sejak export terakhir (
                 <strong className="text-school-yellow">
                   {formatJakartaRelative(exportLogs[0].created_at, nowMs)}
                 </strong>

@@ -1,6 +1,6 @@
 # CBT Rekap Nilai — SMK Antartika 1 Sidoarjo
 
-Aplikasi desktop **100% offline** untuk **Windows & macOS (Apple Silicon)** guna mengotomasi rekap nilai ujian CBT sekolah (All in One CBT `.xls` → database lokal SQLite → konversi non-destruktif → Export Master `.xlsx` 3/6 sheet rapi).
+Aplikasi desktop **100% offline** untuk **Windows & macOS (Apple Silicon)** guna mengotomasi rekap nilai ujian CBT sekolah (All in One CBT `.xls` → database lokal SQLite → konversi non-destruktif → Export Master `.xlsx`).
 
 ---
 
@@ -19,7 +19,8 @@ Aplikasi desktop **100% offline** untuk **Windows & macOS (Apple Silicon)** guna
   - 3 mode: **Real**, **Clamp Min-Max**, dan **Skala Linear / Katrol Proporsional** (dengan live simulator & opsi `zero_as_tu`).
   - Editor **Semua kelas sekaligus** menerapkan satu mode ke X, XI, XII; batas bawah/atas dan perlakuan nilai 0 sebagai TU dapat dibedakan per kelas. Ketiga aturan disimpan bersama dalam satu transaksi.
 - **Rekap Nilai interaktif**: Pilih sel, baris, atau kolom; gunakan Shift/Ctrl untuk rentang dan pilihan tambahan; atur latar, warna teks, dan huruf tebal; pindahkan baris naik/turun atau kolom kiri/kanan. Layar penuh memprioritaskan tabel, dan Enter atau klik ganda membuka edit nilai. Format serta urutan tersimpan per sesi dan dipulihkan melalui snapshot.
-- **Export Excel `.xlsx` sesuai Master terbaru**: 3 sheet (`KELAS X`, `KELAS XI`, `KELAS XII`) atau 6 sheet (`BOTH`: Konversi + Real). Header, lebar kolom, dan style dasar mengikuti template tanpa data siswa dari Master `DAFTAR NILAI UJIAN PAS GANJIL 2627-TERBARU.xlsx`; format sel/baris/kolom serta urutan dari Rekap Nilai diterapkan di atasnya. Nilai selalu diambil dari database sesi. Filter pencarian sementara di layar tidak membatasi siswa pada ekspor. Pengaturan Tampilan & Warna Sel dapat mengganti warna sel tanpa nilai di tabel rekap dan ekspor.
+- **Rekap TU dan sinkronisasi ketidakhadiran**. Buka **Rekap Nilai → Sinkronisasi Ketidakhadiran** dan unggah workbook `.xlsx` yang memuat Nama, Kelas, serta tanggal dan mapel ujian. Preview menunjukkan kecocokan dan selisih. Pilih baris yang dapat diubah ke TU lalu klik **Terapkan TU**. Total TU mengikuti status yang tersimpan di CBT.
+- **Export Excel `.xlsx` sesuai Master terbaru**. Ekspor memuat sheet nilai per tingkat, **Rekap TU**, serta **Sinkronisasi TU** jika file ketidakhadiran sudah diunggah. Mode `BOTH` menyertakan nilai konversi dan real. Header, lebar kolom, dan style dasar mengikuti template Master `DAFTAR NILAI UJIAN PAS GANJIL 2627-TERBARU.xlsx`. Ekspor memakai data sesi beserta format dan urutan dari Rekap Nilai. Pengaturan Tampilan & Warna Sel dapat mengganti warna sel tanpa nilai di tabel rekap dan ekspor.
 - **In-App Auto-Updater via GitHub Releases**: Repo rilis `rplsmartonesda/cbt-rekap-nilai` sudah menjadi sumber bawaan, dengan opsi override untuk build lain. Cek pembaruan saat ada internet, verifikasi checksum **SHA-256** sebelum memasang installer, dan tetap dapat digunakan saat offline.
 
 ---
