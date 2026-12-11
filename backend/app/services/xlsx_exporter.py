@@ -17,19 +17,19 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.views import Selection
 
-from app.services.attendance import list_tu_subjects, load_attendance_preview
+from app.services.attendance import list_tu_subjects, load_attendance_preview, school_subject_key
 from app.services.conversion import (
     ScoreInput,
     convert_subject_scores,
     list_conversion_rules,
     resolve_effective_rule,
 )
-from app.services.normalization import VALID_GRADES
+from app.services.normalization import VALID_GRADES, normalize_subject_key
 from app.services.preferences_service import hex_to_openpyxl_rgb
 from app.services.recap_styles import apply_excel_style, effective_style, load_grade_styles
 
-ExportMode = Literal["CONVERTED", "REAL", "BOTH"]
-ScoreCell = tuple[int | float | str | None, str | None, bool, bool]
+ExportMode = Literal["CONVERTED", "REAL", "BOTH", "TU_ONLY"]
+ScoreCell = tuple[int | float | str | None, str | None, bool]
 
 # Styling palette (clean Calibri 11, navy header accent, subtle print-friendly fills)
 _FONT_DATA = Font(name="Calibri", size=11, bold=False, color="0B1B33")
@@ -196,7 +196,7 @@ def _write_grade_sheet(
                 if empty_cell_fill is not None:
                     cell.fill = empty_cell_fill
             else:
-                val, num_fmt, is_tu, _from_master = entry
+                val, num_fmt, is_tu = entry
                 cell.value = val
                 cell.alignment = _ALIGN_CENTER
                 if is_tu:
@@ -231,6 +231,45 @@ def _copy_cell_style(source, target) -> None:
     target.number_format = source.number_format
 
 
+def _reference_column(subject: sqlite3.Row, headers: dict[int, str]) -> int | None:
+    names = (subject["display_name"], subject["canonical_key"])
+    for name in names:
+        exact = [col for col, label in headers.items() if normalize_subject_key(label) == normalize_subject_key(name)]
+        if len(exact) == 1:
+            return exact[0]
+    equivalents = {school_subject_key(name) for name in names}
+    matches = [col for col, label in headers.items() if school_subject_key(label) in equivalents]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _copy_width(source, source_col: int, target, dest_col: int) -> bool:
+    letter = get_column_letter(source_col)
+    dimension = source.column_dimensions.get(letter)
+    if dimension is None:
+        dimension = next(
+            (dim for dim in source.column_dimensions.values() if (dim.min or 0) <= source_col <= (dim.max or 0)),
+            None,
+        )
+    if dimension is None:
+        return False
+    result = target.column_dimensions[get_column_letter(dest_col)]
+    result.width = dimension.width
+    result.hidden = dimension.hidden
+    result.bestFit = dimension.bestFit
+    return True
+
+
+def _write_student_identity(ws, row: int, seq_no: int, student: sqlite3.Row, template, donor_row: int) -> None:
+    code = str(student["participant_code"])
+    excel_code = int(code) if code.isascii() and code.isdecimal() and (code == "0" or not code.startswith("0")) else code
+    values = (seq_no, excel_code, str(student["full_name"]), str(student["class_label_raw"]))
+    for col, value in enumerate(values, start=1):
+        cell = ws.cell(row, col, value)
+        if isinstance(value, str):
+            cell.data_type = "s"
+        _copy_cell_style(template.cell(donor_row, col), cell)
+
+
 def _write_school_style_sheet(
     ws: openpyxl.worksheet.worksheet.Worksheet,
     template: openpyxl.worksheet.worksheet.Worksheet,
@@ -243,21 +282,18 @@ def _write_school_style_sheet(
 ) -> None:
     """Use the data-free latest school workbook as the exact formatting reference."""
     count = len(subjects)
-    source_count = sum(template.cell(2, col).value is not None for col in range(5, template.max_column + 1))
-    source_title_merge = next(
-        (rng for rng in template.merged_cells.ranges if rng.min_row == 1 and rng.min_col == 5),
-        None,
-    )
-    use_source_merge = count == source_count and source_title_merge is not None
-    last_header_col = max(4 + count, source_title_merge.max_col if use_source_merge else 4)
-    last_source_col = max(5, template.max_column)
+    headers = {cell.column: cell.value for cell in template[2][4:] if isinstance(cell.value, str)}
+    subject_columns = [_reference_column(subject, headers) for subject in subjects]
+    fallback_col = next((col for col in headers if col > 5), 5)
     source_data_last_row = template.max_row - 2
     score_donor_row = template.max_row - 1
     blank_donor_row = template.max_row
 
-    for col in range(1, last_header_col + 1):
+    for col in range(1, 5 + count):
+        source_col = col if col <= 4 else subject_columns[col - 5]
         for row in (1, 2):
-            donor = template.cell(row, min(col, last_source_col))
+            donor_col = col if row == 1 else source_col or fallback_col
+            donor = template.cell(row, min(donor_col, template.max_column))
             cell = ws.cell(row, col)
             if donor.has_style:
                 _copy_cell_style(donor, cell)
@@ -267,70 +303,71 @@ def _write_school_style_sheet(
                 cell.value = "Nilai"
             elif row == 2 and col <= 4 + count:
                 display_name = str(subjects[col - 5]["display_name"])
-                reference_header = template.cell(2, col).value
+                reference_header = headers.get(source_col)
                 cell.value = (
                     reference_header
                     if isinstance(reference_header, str) and reference_header.strip() == display_name
                     else display_name
                 )
-        letter = get_column_letter(col)
-        if letter in template.column_dimensions:
-            ws.column_dimensions[letter].width = template.column_dimensions[letter].width
-        elif col >= 5:
-            ws.column_dimensions[letter].width = min(max(len(str(subjects[col - 5]["display_name"])) + 2, 10), 20) if col <= 4 + count else 10
+                cell.data_type = "s"
+                if source_col is None:
+                    alignment = copy(cell.alignment)
+                    alignment.horizontal = "center"
+                    alignment.vertical = "center"
+                    alignment.wrap_text = True
+                    cell.alignment = alignment
+        if source_col is None or not _copy_width(template, source_col, ws, col):
+            if 5 <= col <= 4 + count:
+                ws.column_dimensions[get_column_letter(col)].width = min(max(len(subjects[col - 5]["display_name"]) + 2, 10), 20)
 
     for col in range(1, 5):
         ws.merge_cells(start_row=1, start_column=col, end_row=2, end_column=col)
-    if count > 0:
-        if use_source_merge:
-            ws.merge_cells(str(source_title_merge))
-        elif count > 1:
-            ws.merge_cells(start_row=1, start_column=5, end_row=1, end_column=4 + count)
+    if count > 1:
+        ws.merge_cells(start_row=1, start_column=5, end_row=1, end_column=4 + count)
     ws.row_dimensions[1].height = template.row_dimensions[1].height
     ws.row_dimensions[2].height = template.row_dimensions[2].height
     ws.sheet_format.defaultRowHeight = template.sheet_format.defaultRowHeight
     _set_export_freeze_panes(ws, count > 0)
 
+    base_score = template.cell(score_donor_row, 5)
+    base_blank = template.cell(blank_donor_row, 5)
+    donors = []
+    for source_col in subject_columns:
+        donor_col = source_col or fallback_col
+        scored = template.cell(score_donor_row, donor_col)
+        blank = template.cell(blank_donor_row, donor_col)
+        donors.append((
+            scored if scored.has_style and scored.fill.patternType != "solid" else base_score,
+            blank if blank.fill.patternType == "solid" else base_blank,
+        ))
+
     for seq_no, stu in enumerate(students, start=1):
         row = seq_no + 2
         sid = int(stu["id"])
-        code = str(stu["participant_code"])
-        excel_code: int | str = int(code) if code.isascii() and code.isdecimal() and (code == "0" or not code.startswith("0")) else code
-        values = (seq_no, excel_code, str(stu["full_name"]), str(stu["class_label_raw"]))
-        for col, value in enumerate(values, start=1):
-            cell = ws.cell(row, col, value)
-            donor_row = row if row <= source_data_last_row else score_donor_row
-            _copy_cell_style(template.cell(donor_row, col), cell)
-
-        for offset, subject in enumerate(subjects):
-            col = offset + 5
-            donor_col = min(col, last_source_col)
-            entry = score_matrix.get((sid, int(subject["id"])))
-            is_empty = entry is None or entry[0] is None
-            is_tu = bool(entry[2]) if not is_empty else False
-            from_master = bool(entry[3]) if not is_empty else False
-            cell = ws.cell(row, col)
-            raw_donor = template.cell(row, donor_col) if row <= source_data_last_row else None
-            if is_empty:
-                donor = raw_donor if raw_donor is not None and raw_donor.fill.patternType == "solid" else template.cell(blank_donor_row, donor_col)
-            elif from_master and raw_donor is not None:
-                donor = raw_donor
-            else:
-                donor = raw_donor if raw_donor is not None and raw_donor.fill.patternType != "solid" else template.cell(score_donor_row, donor_col)
-            _copy_cell_style(donor, cell)
-            if is_empty:
-                cell.value = None
-                if empty_cell_fill is not None:
-                    cell.fill = copy(empty_cell_fill)
-            else:
-                value, number_format, is_tu, _from_master = entry
-                cell.value = value
-                if is_tu and highlight_tu:
-                    cell.font = copy(_FONT_TU)
-                    cell.fill = copy(_FILL_TU)
-                elif number_format and not (from_master and raw_donor is not None):
-                    cell.number_format = number_format
         donor_row = row if row <= source_data_last_row else 3
+        _write_student_identity(ws, row, seq_no, stu, template, donor_row)
+
+        for col, (subject, (scored, blank)) in enumerate(zip(subjects, donors), start=5):
+            entry = score_matrix.get((sid, int(subject["id"])))
+            cell = ws.cell(row, col)
+            _copy_cell_style(scored, cell)
+            cell.border = copy(base_score.border)
+            alignment = copy(scored.alignment)
+            alignment.horizontal = "center"
+            cell.alignment = alignment
+            if entry is None or entry[0] is None:
+                cell.fill = copy(empty_cell_fill or blank.fill)
+                continue
+            value, number_format, is_tu = entry
+            cell.value = value
+            if is_tu and highlight_tu:
+                font = copy(cell.font)
+                font.color = _FONT_TU.color
+                font.bold = True
+                cell.font = font
+                cell.fill = copy(_FILL_TU)
+            elif number_format:
+                cell.number_format = number_format
         ws.row_dimensions[row].height = template.row_dimensions[donor_row].height
 
 
@@ -343,7 +380,7 @@ def _build_score_matrix(
     mode: Literal["CONVERTED", "REAL"],
     rules_cache: list,
 ) -> dict[tuple[int, int], ScoreCell]:
-    """Build `(student_id, subject_id) -> (value, format, TU, from Master)`."""
+    """Build `(student_id, subject_id) -> (value, format, TU)`."""
     matrix: dict[tuple[int, int], ScoreCell] = {}
     if not subjects:
         return matrix
@@ -379,23 +416,22 @@ def _build_score_matrix(
         if mode == "REAL":
             for e in entries:
                 if e.status == "TU" or e.score_real is None:
-                    matrix[(e.student_id, subj_id)] = ("TU", None, True, e.source_type == "MASTER_IMPORT")
+                    matrix[(e.student_id, subj_id)] = ("TU", None, True)
                 else:
                     num, fmt = _decimal_to_excel_number(e.score_real, decimal_places=None)
-                    matrix[(e.student_id, subj_id)] = (num, fmt, False, e.source_type == "MASTER_IMPORT")
+                    matrix[(e.student_id, subj_id)] = (num, fmt, False)
         else:
             rule = resolve_effective_rule(
                 conn, session_id, grade_level, subj_id, rules_cache=rules_cache
             )
             conv_result = convert_subject_scores(entries, rule)
-            from_master_by_student = {e.student_id: e.source_type == "MASTER_IMPORT" for e in entries}
             for student_id, conv in conv_result.scores_by_student.items():
                 if conv.is_tu or conv.numeric_value is None:
-                    matrix[(student_id, subj_id)] = ("TU", None, True, from_master_by_student.get(student_id, False))
+                    matrix[(student_id, subj_id)] = ("TU", None, True)
                 else:
                     dp = None if conv.is_bypassed else rule.decimal_places
                     num, fmt = _decimal_to_excel_number(conv.numeric_value, decimal_places=dp)
-                    matrix[(student_id, subj_id)] = (num, fmt, False, from_master_by_student.get(student_id, False))
+                    matrix[(student_id, subj_id)] = (num, fmt, False)
 
     return matrix
 
@@ -456,19 +492,91 @@ def _write_attendance_comparison(wb, preview: dict, selected_grades: list[str]) 
     return ws.title
 
 
+def _write_tu_only_grade(ws, template, students, subjects, matrix) -> None:
+    """Build the separate TU workbook using the school's report layout."""
+    report_total_col = template.max_column
+    headers = {cell.column: cell.value for cell in template[2][4:report_total_col - 1] if isinstance(cell.value, str)}
+    subject_donor_col = next(iter(headers))
+    subject_ids_with_tu = {subject_id for (_, subject_id), entry in matrix.items() if entry[2]}
+    student_ids_with_tu = {student_id for (student_id, _), entry in matrix.items() if entry[2]}
+    subject_slots = {}
+    extra_columns = []
+    for subject in subjects:
+        reference_col = _reference_column(subject, {col: label for col, label in headers.items() if col not in subject_slots})
+        if reference_col is not None:
+            subject_slots[reference_col] = subject["id"]
+        elif subject["id"] in subject_ids_with_tu:
+            extra_columns.append((subject_donor_col, subject["display_name"], subject["id"]))
+
+    subject_columns = [(col, label, subject_slots.get(col)) for col, label in headers.items()] + extra_columns
+    total_col = len(subject_columns) + 5
+    last_subject_letter = get_column_letter(total_col - 1)
+    source_columns = [1, 2, 3, 4, *(ref_col for ref_col, _, _ in subject_columns), report_total_col]
+    for col, source_col in enumerate(source_columns, start=1):
+        for row in (1, 2):
+            donor = template.cell(row, source_col)
+            target = ws.cell(row, col)
+            _copy_cell_style(donor, target)
+            if col <= 4 or col == total_col or (row == 1 and col == 5):
+                target.value = donor.value
+        if 5 <= col < total_col:
+            label = subject_columns[col - 5][1]
+            header = ws.cell(2, col, label)
+            header.data_type = "s"
+        _copy_width(template, source_col, ws, col)
+
+    for added_col, (_, label, _) in enumerate(extra_columns, start=total_col - len(extra_columns)):
+        ws.column_dimensions[get_column_letter(added_col)].width = min(max(len(label) + 2, 10), 20)
+    for merged in template.merged_cells.ranges:
+        if merged.min_col == 5:
+            ws.merge_cells(f"E1:{last_subject_letter}1")
+        elif merged.min_col == report_total_col:
+            ws.merge_cells(start_row=1, start_column=total_col, end_row=2, end_column=total_col)
+        else:
+            ws.merge_cells(str(merged))
+    ws.sheet_format = copy(template.sheet_format)
+    ws.sheet_view.zoomScale = template.sheet_view.zoomScale
+    ws.sheet_view.zoomScaleNormal = template.sheet_view.zoomScaleNormal
+    ws.sheet_view.showGridLines = template.sheet_view.showGridLines
+    for row in (1, 2):
+        ws.row_dimensions[row].height = template.row_dimensions[row].height
+
+    participants = [student for student in students if student["id"] in student_ids_with_tu]
+    for seq_no, student in enumerate(participants, start=1):
+        row = seq_no + 2
+        _write_student_identity(ws, row, seq_no, student, template, 3)
+        ws.row_dimensions[row].height = template.row_dimensions[3].height
+        for col, (source_col, _, subject_id) in enumerate(subject_columns, start=5):
+            entry = matrix.get((student["id"], subject_id))
+            is_tu = entry is not None and entry[2]
+            donor_row = 5 if is_tu else 4 if entry is None else 3
+            cell = ws.cell(row, col, 1 if is_tu else None)
+            _copy_cell_style(template.cell(donor_row, source_col), cell)
+        total_cell = ws.cell(row, total_col, f"=SUM(E{row}:{last_subject_letter}{row})")
+        _copy_cell_style(template.cell(3, report_total_col), total_cell)
+
+    footer_row = len(participants) + 3
+    ws.row_dimensions[footer_row].height = template.row_dimensions[6].height
+    for col, (source_col, _, _) in enumerate(subject_columns, start=5):
+        letter = get_column_letter(col)
+        total = f"=SUM({letter}3:{letter}{footer_row - 1})" if participants else 0
+        _copy_cell_style(template.cell(6, source_col), ws.cell(footer_row, col, total))
+
+
 def export_session_xlsx(
     conn: sqlite3.Connection,
     session_id: int,
     *,
     export_mode: ExportMode = "CONVERTED",
     grades: list[str] | None = None,
-    highlight_tu: bool = False,
+    highlight_tu: bool = True,
     empty_cell_color: str | None = None,
     output_path: Path | str | None = None,
 ) -> ExportResult:
     """Export a session to a formatted `.xlsx` workbook (bytes and/or saved to disk)."""
-    if export_mode not in ("CONVERTED", "REAL", "BOTH"):
+    if export_mode not in ("CONVERTED", "REAL", "BOTH", "TU_ONLY"):
         raise ValueError(f"export_mode tidak valid: {export_mode!r}")
+    tu_only = export_mode == "TU_ONLY"
 
     sess = conn.execute(
         "SELECT id, name FROM exam_sessions WHERE id = ?",
@@ -488,7 +596,7 @@ def export_session_xlsx(
         if not selected_grades:
             raise ValueError("Pilih minimal 1 tingkat kelas untuk di-export.")
 
-    rules_cache = list_conversion_rules(conn, session_id)
+    rules_cache = [] if tu_only else list_conversion_rules(conn, session_id)
 
     # Preload students & subjects per grade
     grade_data: dict[str, tuple[list[sqlite3.Row], list[sqlite3.Row]]] = {}
@@ -513,14 +621,15 @@ def export_session_xlsx(
             (session_id, g),
         ).fetchall()
         grade_data[g] = (students, subjects)
-        grade_styles[g] = load_grade_styles(conn, session_id, g)
+        if not tu_only:
+            grade_styles[g] = load_grade_styles(conn, session_id, g)
 
     # Plan sheets to generate
     sheet_plan: list[tuple[str, str, Literal["CONVERTED", "REAL"]]] = []
     if export_mode == "CONVERTED":
         for g in selected_grades:
             sheet_plan.append((f"KELAS {g}", g, "CONVERTED"))
-    elif export_mode == "REAL":
+    elif export_mode in ("REAL", "TU_ONLY"):
         for g in selected_grades:
             sheet_plan.append((f"KELAS {g}", g, "REAL"))
     else:  # BOTH -> 6 sheets: KELAS X, XI, XII then KELAS X (REAL), XI (REAL), XII (REAL)
@@ -538,8 +647,9 @@ def export_session_xlsx(
             end_color=rgb_hex,
         )
 
-    template_path = Path(__file__).resolve().parents[1] / "assets" / "school_master_style.xlsx"
-    template_wb = openpyxl.load_workbook(template_path) if template_path.is_file() else None
+    asset_name = "tu_report_style.xlsx" if tu_only else "school_master_style.xlsx"
+    template_path = Path(__file__).resolve().parents[1] / "assets" / asset_name
+    template_wb = openpyxl.load_workbook(template_path) if tu_only or template_path.is_file() else None
     wb = openpyxl.Workbook()
     if template_wb is not None:
         wb.loaded_theme = template_wb.loaded_theme
@@ -559,6 +669,10 @@ def export_session_xlsx(
             mode=sheet_mode,
             rules_cache=rules_cache,
         )
+        sheet_names.append(sheet_title)
+        if tu_only:
+            _write_tu_only_grade(ws, template_wb[f"KELAS {grade}"], students, subjects, matrix)
+            continue
         if template_wb is not None and f"KELAS {grade}" in template_wb:
             _write_school_style_sheet(
                 ws, template_wb[f"KELAS {grade}"], students=students,
@@ -583,12 +697,11 @@ def export_session_xlsx(
                     ws.cell(row_index, column),
                     effective_style(styles, student_id, int(subject["id"])),
                 )
-        sheet_names.append(sheet_title)
-
-    sheet_names.append(_write_tu_summary(wb, conn, session_id, grade_data))
-    attendance = load_attendance_preview(conn, session_id)
-    if attendance is not None:
-        sheet_names.append(_write_attendance_comparison(wb, attendance, selected_grades))
+    if not tu_only:
+        sheet_names.append(_write_tu_summary(wb, conn, session_id, grade_data))
+        attendance = load_attendance_preview(conn, session_id)
+        if attendance is not None:
+            sheet_names.append(_write_attendance_comparison(wb, attendance, selected_grades))
 
     buf = BytesIO()
     wb.save(buf)
@@ -597,10 +710,14 @@ def export_session_xlsx(
         template_wb.close()
     content = buf.getvalue()
 
-    suffix = {"CONVERTED": "", "REAL": " (REAL)", "BOTH": " (KONVERSI & REAL)"}[export_mode]
     clean_session_name = _sanitize_filename(str(sess["name"]))
-    prefix = "" if clean_session_name.upper().startswith("DAFTAR NILAI") else "DAFTAR NILAI "
-    filename = f"{prefix}{clean_session_name}{suffix}.xlsx"
+    if tu_only:
+        session_label = re.sub(r"^(?:DAFTAR|REKAP)\s+NILAI(?:\s+TU)?\s+", "", clean_session_name, flags=re.IGNORECASE)
+        filename = f"REKAP NILAI TU {session_label}.xlsx"
+    else:
+        suffix = {"CONVERTED": "", "REAL": " (REAL)", "BOTH": " (KONVERSI & REAL)"}[export_mode]
+        prefix = "" if clean_session_name.upper().startswith("DAFTAR NILAI") else "DAFTAR NILAI "
+        filename = f"{prefix}{clean_session_name}{suffix}.xlsx"
 
     saved_path_str: str | None = None
     if output_path is not None:

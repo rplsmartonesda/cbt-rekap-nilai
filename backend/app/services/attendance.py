@@ -78,7 +78,8 @@ _SUBJECT_EQUIVALENTS = {
 }
 
 
-def _subject_key(value: str) -> str:
+def school_subject_key(value: str) -> str:
+    """Normalize equivalent subject labels used by the school's workbooks."""
     if is_religion_subject(value):
         return "AGAMA"
     folded = _fold_subject(value)
@@ -157,7 +158,7 @@ def load_attendance_preview(conn: sqlite3.Connection, session_id: int) -> dict[s
     for subject in subjects.values():
         for label in (subject["display_name"], subject["canonical_key"]):
             exact_subjects[(subject["grade_level"], normalize_subject_key(label))].add(subject["id"])
-            equivalent_subjects[(subject["grade_level"], _subject_key(label))].add(subject["id"])
+            equivalent_subjects[(subject["grade_level"], school_subject_key(label))].add(subject["id"])
     aliases = {
         (row["grade_level"], row["raw_name_norm"]): row["subject_id"]
         for row in conn.execute(
@@ -188,7 +189,7 @@ def load_attendance_preview(conn: sqlite3.Connection, session_id: int) -> dict[s
                     alias = aliases.get(exact_key)
                     exam_subjects[key] = (
                         {alias} if alias is not None else
-                        exact_subjects.get(exact_key) or equivalent_subjects.get((grade, _subject_key(subject_name)), set())
+                        exact_subjects.get(exact_key) or equivalent_subjects.get((grade, school_subject_key(subject_name)), set())
                     ) if subject_name else set()
                 candidates = exam_subjects[key]
                 details = {

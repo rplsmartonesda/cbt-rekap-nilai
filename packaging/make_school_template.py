@@ -1,16 +1,20 @@
 """Create a data-free style reference from the school's latest master workbook.
 
-Usage: python packaging/make_school_template.py <master.xlsx>
+Usage: python packaging/make_school_template.py [--tu] <workbook.xlsx>
 Only headers and formatting are retained; every student value is removed.
 """
 
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from copy import copy
 from pathlib import Path
 
 import openpyxl
+
+ASSET_DIR = Path(__file__).resolve().parents[1] / "backend" / "app" / "assets"
+GRADE_SHEETS = ("KELAS X", "KELAS XI", "KELAS XII")
 
 
 def copy_style(source_cell, target_cell) -> None:
@@ -29,7 +33,7 @@ def main(source_path: Path) -> Path:
     target.loaded_theme = source.loaded_theme
 
     for src in source:
-        if src.title not in ("KELAS X", "KELAS XI", "KELAS XII"):
+        if src.title not in GRADE_SHEETS:
             continue
         dest = target.create_sheet(src.title)
         subject_end = max(
@@ -91,7 +95,83 @@ def main(source_path: Path) -> Path:
         dest.sheet_format.defaultRowHeight = src.sheet_format.defaultRowHeight
 
     source.close()
-    out = Path(__file__).resolve().parents[1] / "backend" / "app" / "assets" / "school_master_style.xlsx"
+    out = ASSET_DIR / "school_master_style.xlsx"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    target.save(out)
+    target.close()
+    return out
+
+
+def _common_style(cells):
+    cells = list(cells)
+    if not cells:
+        return None
+    style_id = Counter(cell.style_id for cell in cells).most_common(1)[0][0]
+    return next(cell for cell in cells if cell.style_id == style_id)
+
+
+def make_tu_template(source_path: Path) -> Path:
+    """Keep only the report layout and representative styles for each cell state."""
+    source = openpyxl.load_workbook(source_path)
+    target = openpyxl.Workbook()
+    target.remove(target.active)
+    target.loaded_theme = source.loaded_theme
+    for title in GRADE_SHEETS:
+        src = source[title]
+        dest = target.create_sheet(title)
+        last_subject = max(cell.column for cell in src[2][4:] if cell.value and cell.value != "JUMLAH")
+        total_col = last_subject + 1
+        for row in src.iter_rows(max_row=2, max_col=total_col):
+            for cell in row:
+                dest_cell = dest.cell(cell.row, cell.column)
+                if cell.data_type == "s":
+                    dest_cell.value = cell.value
+                    dest_cell.data_type = "s"
+                copy_style(cell, dest_cell)
+        for merged in src.merged_cells.ranges:
+            if merged.max_row <= 2:
+                dest.merge_cells(str(merged))
+        for key, dimension in src.column_dimensions.items():
+            new_dimension = dest.column_dimensions[key]
+            new_dimension.width = dimension.width
+            new_dimension.min = dimension.min
+            new_dimension.max = dimension.max
+            new_dimension.hidden = dimension.hidden
+        dest.sheet_format = copy(src.sheet_format)
+        dest.sheet_view.zoomScale = src.sheet_view.zoomScale
+        dest.sheet_view.zoomScaleNormal = src.sheet_view.zoomScaleNormal
+        dest.sheet_view.showGridLines = src.sheet_view.showGridLines
+
+        def is_gray(cell):
+            color = cell.fill.fgColor
+            return cell.fill.patternType == "solid" and (
+                (color.type == "rgb" and color.rgb.endswith("CBD5E1")) or
+                (color.type == "theme" and color.theme == 2)
+            )
+
+        all_subject_cells = [cell for row in src.iter_rows(min_row=3, max_row=src.max_row - 1, min_col=5, max_col=last_subject) for cell in row]
+        states = (
+            lambda cell: cell.value is None and cell.fill.patternType is None,
+            is_gray,
+            lambda cell: cell.value == 1,
+        )
+        for row_index, fits in enumerate(states, start=3):
+            fallback = _common_style(cell for cell in all_subject_cells if fits(cell))
+            for col in range(1, total_col + 1):
+                donor = src.cell(3, col)
+                if 5 <= col <= last_subject:
+                    donor = _common_style(
+                        src.cell(row, col) for row in range(3, src.max_row) if fits(src.cell(row, col))
+                    ) or fallback or donor
+                copy_style(donor, dest.cell(row_index, col))
+        for col in range(1, total_col + 1):
+            copy_style(src.cell(src.max_row, col), dest.cell(6, col))
+        for row in range(1, 4):
+            dest.row_dimensions[row].height = src.row_dimensions[row].height
+        dest.row_dimensions[6].height = src.row_dimensions[src.max_row].height
+
+    source.close()
+    out = ASSET_DIR / "tu_report_style.xlsx"
     out.parent.mkdir(parents=True, exist_ok=True)
     target.save(out)
     target.close()
@@ -99,6 +179,9 @@ def main(source_path: Path) -> Path:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python packaging/make_school_template.py <master.xlsx>")
-    print(main(Path(sys.argv[1])))
+    if len(sys.argv) == 3 and sys.argv[1] == "--tu":
+        print(make_tu_template(Path(sys.argv[2])))
+    elif len(sys.argv) == 2:
+        print(main(Path(sys.argv[1])))
+    else:
+        raise SystemExit("Usage: python packaging/make_school_template.py [--tu] <workbook.xlsx>")

@@ -105,8 +105,9 @@ def list_export_history(
 
     latest_change_str = _get_latest_data_change_at(conn, session_id)
     has_newer = False
-    if items and latest_change_str:
-        latest_exp_dt = _parse_iso_ts(items[0].created_at)
+    latest_grades_export = next((item for item in items if item.export_mode != "TU_ONLY"), None)
+    if latest_grades_export is not None and latest_change_str:
+        latest_exp_dt = _parse_iso_ts(latest_grades_export.created_at)
         latest_chg_dt = _parse_iso_ts(latest_change_str)
         if latest_exp_dt is not None and latest_chg_dt is not None:
             has_newer = latest_chg_dt > latest_exp_dt

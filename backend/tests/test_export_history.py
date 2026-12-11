@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app.db.connection import get_connection
 from app.db.migrations import (
     MIGRATION_V1_SQL,
+    MIGRATION_V3_SQL,
     SCHEMA_VERSION,
     _apply_migration_v2,
     get_schema_version,
@@ -122,3 +123,37 @@ def test_export_history_logs_file_exists_newer_changes_and_locked_session(tmp_pa
     assert h3["exports"][0]["filename"] == "DAFTAR NILAI UJIAN PAS GANJIL 2627 (KONVERSI & REAL).xlsx"
     assert h3["exports"][0]["saved_path"] is None
     assert h3["has_newer_changes"] is False
+
+
+def test_tu_only_history_preserves_legacy_exports_and_grade_freshness(tmp_path: Path) -> None:
+    db_path = tmp_path / "legacy_history.db"
+    create_app(db_path=db_path)
+    conn = get_connection(db_path)
+    try:
+        conn.executescript("DROP TABLE export_logs;\n" + MIGRATION_V3_SQL + "\nPRAGMA user_version = 6;")
+        conn.execute(
+            "INSERT INTO exam_sessions (id, name, created_at, updated_at) VALUES (1, 'PAS', '2026-12-07', '2026-12-08')"
+        )
+        conn.execute(
+            """
+            INSERT INTO export_logs (id, session_id, export_mode, filename, sheet_names, bytes_size, created_at)
+            VALUES (12, 1, 'REAL', 'Lama.xlsx', '["KELAS X"]', 100, '2026-12-07')
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    client = TestClient(create_app(db_path=db_path))
+    target = tmp_path / "TU.xlsx"
+    created = client.post(
+        "/api/sessions/1/export", json={"export_mode": "TU_ONLY", "grades": ["X"], "save_to_path": str(target)}
+    )
+    assert created.status_code == 200, created.text
+    assert created.json()["sheet_names"] == ["KELAS X"]
+    assert target.is_file()
+    history = client.get("/api/sessions/1/exports").json()
+    assert history["has_newer_changes"]
+    assert [(row["id"], row["export_mode"], row["filename"]) for row in history["exports"]] == [
+        (13, "TU_ONLY", "TU.xlsx"), (12, "REAL", "Lama.xlsx"),
+    ]

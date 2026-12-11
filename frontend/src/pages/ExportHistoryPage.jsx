@@ -41,6 +41,10 @@ const EXPORT_MODE_META = {
     label: "Konversi + Real",
     cls: "bg-school-navy text-school-yellow",
   },
+  TU_ONLY: {
+    label: "Rekap TU",
+    cls: "bg-rose-50 text-rose-800 border border-rose-200",
+  },
 };
 
 function formatBytes(bytes) {
@@ -64,12 +68,12 @@ export default function ExportHistoryPage({
   const isLocked = Boolean(activeSession?.is_locked);
   const [exportMode, setExportMode] = useState("CONVERTED"); // CONVERTED | REAL | BOTH
   const [selectedGrades, setSelectedGrades] = useState(["X", "XI", "XII"]);
-  const [highlightTu, setHighlightTu] = useState(false);
+  const [highlightTu, setHighlightTu] = useState(true);
   const [highlightEmpty, setHighlightEmpty] = useState(
     Boolean(displayPrefs?.highlight_empty_cells),
   );
   const emptyCellColor = displayPrefs?.empty_cell_color || "#F1F5F9";
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState(null);
 
   useEffect(() => {
     setHighlightEmpty(Boolean(displayPrefs?.highlight_empty_cells));
@@ -78,6 +82,7 @@ export default function ExportHistoryPage({
 
   const [batches, setBatches] = useState([]);
   const [exportLogs, setExportLogs] = useState([]);
+  const lastGradesExport = exportLogs.find((entry) => entry.export_mode !== "TU_ONLY");
   const [hasNewerChanges, setHasNewerChanges] = useState(false);
   const [snapshots, setSnapshots] = useState([]);
   const [historyTab, setHistoryTab] = useState("import"); // "import" | "export"
@@ -138,18 +143,22 @@ export default function ExportHistoryPage({
     });
   };
 
-  const handleExport = async () => {
+  const handleExport = async (mode) => {
     if (!activeSession || exporting) return;
-    setExporting(true);
+    setExporting(mode);
     try {
       const suffix =
-        exportMode === "REAL" ? " (REAL)" : exportMode === "BOTH" ? " (KONVERSI & REAL)" : "";
+        mode === "REAL" ? " (REAL)" : mode === "BOTH" ? " (KONVERSI & REAL)" : "";
       const cleanName = activeSession.name.trim();
       const prefix = /^daftar\s+nilai\b/i.test(cleanName) ? "" : "DAFTAR NILAI ";
-      const suggestedName = `${prefix}${cleanName}${suffix}.xlsx`;
+      const tuOnly = mode === "TU_ONLY";
+      const sessionLabel = cleanName.replace(/^(?:DAFTAR|REKAP)\s+NILAI(?:\s+TU)?\s+/i, "");
+      const suggestedName = tuOnly
+        ? `REKAP NILAI TU ${sessionLabel}.xlsx`
+        : `${prefix}${cleanName}${suffix}.xlsx`;
 
       const res = await exportSessionExcel(activeSession.id, {
-        export_mode: exportMode,
+        export_mode: mode,
         grades: selectedGrades,
         highlight_tu: highlightTu,
         highlight_empty_cells: highlightEmpty,
@@ -165,7 +174,7 @@ export default function ExportHistoryPage({
       setHistoryTab("export");
       onNotify({
         tone: "success",
-        title: "File Excel .xlsx siap!",
+        title: tuOnly ? "File Rekap TU siap" : "File Excel .xlsx siap!",
         message:
           res.mode === "desktop"
             ? `Disimpan ke ${res.saved_path}`
@@ -182,7 +191,7 @@ export default function ExportHistoryPage({
     } catch (err) {
       onNotify({ tone: "error", title: "Export Excel gagal", message: err.message });
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
@@ -368,29 +377,40 @@ export default function ExportHistoryPage({
               </div>
             </div>
 
-            <PrimaryPill
-              type="button"
-              icon={Download}
-              loading={exporting}
-              disabled={exporting}
-              onClick={handleExport}
-              className="w-full sm:w-auto justify-center min-h-[44px] shrink-0"
-            >
-              {exporting ? "Membuat Excel..." : "Export Excel (.xlsx)"}
-            </PrimaryPill>
+            <div className="flex flex-wrap gap-2">
+              <PrimaryPill
+                type="button"
+                icon={Download}
+                loading={Boolean(exporting && exporting !== "TU_ONLY")}
+                disabled={Boolean(exporting)}
+                onClick={() => handleExport(exportMode)}
+                className="w-full sm:w-auto justify-center min-h-[44px] shrink-0"
+              >
+                {exporting && exporting !== "TU_ONLY" ? "Membuat Excel..." : "Export Excel (.xlsx)"}
+              </PrimaryPill>
+              <button
+                type="button"
+                disabled={Boolean(exporting)}
+                onClick={() => handleExport("TU_ONLY")}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-white/30 px-4 text-xs font-extrabold text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-school-yellow disabled:opacity-45 sm:w-auto"
+              >
+                <Download className="h-4 w-4" />
+                {exporting === "TU_ONLY" ? "Membuat Rekap TU..." : "Export TU Saja"}
+              </button>
+            </div>
           </div>
 
           <p className="text-xs text-white/75">
             Rekap TU ikut setiap ekspor. Sinkronisasi TU ikut jika file ketidakhadiran sudah diunggah.
           </p>
 
-          {hasNewerChanges && exportLogs.length > 0 && (
+          {hasNewerChanges && lastGradesExport && (
             <div className="flex items-start gap-2.5 px-4 py-3 rounded-2xl bg-school-yellow/15 border border-school-yellow/45 text-school-yellow-tint text-xs sm:text-sm font-semibold">
               <AlertTriangle className="w-4 h-4 text-school-yellow mt-0.5 shrink-0" strokeWidth={2.5} />
               <span>
-                Ada perubahan data sesi sejak export terakhir (
+                Ada perubahan data sesi sejak ekspor nilai terakhir (
                 <strong className="text-school-yellow">
-                  {formatJakartaRelative(exportLogs[0].created_at, nowMs)}
+                  {formatJakartaRelative(lastGradesExport.created_at, nowMs)}
                 </strong>
                 ). Disarankan export ulang agar file Excel Anda memuat data terbaru.
               </span>

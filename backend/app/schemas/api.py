@@ -10,7 +10,7 @@ GradeLevel = Literal["X", "XI", "XII"]
 ConversionScopeInput = Literal["GLOBAL", "GRADE", "SUBJECT"]
 ConversionModeInput = Literal["REAL", "CLAMP", "LINEAR"]
 RecapViewMode = Literal["CONVERTED", "REAL"]
-ExportModeInput = Literal["CONVERTED", "REAL", "BOTH"]
+ExportModeInput = Literal["CONVERTED", "REAL", "BOTH", "TU_ONLY"]
 
 
 # ---------------------------------------------------------------------------
@@ -243,7 +243,7 @@ class ConversionRuleOut(BaseModel):
 class ExportRequest(BaseModel):
     export_mode: ExportModeInput = "CONVERTED"
     grades: list[GradeLevel] = Field(default_factory=lambda: ["X", "XI", "XII"])
-    highlight_tu: bool = False
+    highlight_tu: bool = True
     highlight_empty_cells: bool | None = None
     empty_cell_color: str | None = None
     save_to_path: str | None = None

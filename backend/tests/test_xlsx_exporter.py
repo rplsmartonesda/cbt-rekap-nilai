@@ -184,6 +184,102 @@ def test_export_modes_cell_types_merges_and_zero_subject_edge_case(
     wb_both.close()
 
 
+def test_reordered_and_extra_subjects_keep_grade_sheet_formats(db_conn: sqlite3.Connection) -> None:
+    session_id = _create_session(db_conn)
+    template_path = Path(__file__).resolve().parents[1] / "app" / "assets" / "school_master_style.xlsx"
+    template = openpyxl.load_workbook(template_path)
+    try:
+        imports = []
+        for grade in ("X", "XI", "XII"):
+            reference = template[f"KELAS {grade}"]
+            labels = [cell.value.strip() for cell in reference[2][4:] if cell.value]
+            first, second, third = (
+                ("20260001", "ANI", f"{grade} RPL"),
+                ("20260002", "BUDI", f"{grade} RPL"),
+                ("20260003", "CITRA", f"{grade} RPL"),
+            )
+            for subject in [*labels[1:], labels[0]]:
+                imports.append(_make_file(grade, subject, [
+                    (*first, "SCORED", Decimal("86")),
+                    (*second, "SCORED", Decimal("87")),
+                    (*third, "SCORED", Decimal("88")),
+                ]))
+            imports.append(_make_file(grade, "MAPEL TAMBAHAN", [
+                (*first, "SCORED", Decimal("89")),
+                (*second, "TU", None),
+            ]))
+        commit_merge(db_conn, session_id, imports)
+        result = export_session_xlsx(db_conn, session_id, export_mode="BOTH", empty_cell_color="#CBD5E1")
+        workbook = openpyxl.load_workbook(BytesIO(result.content))
+        try:
+            for grade in ("X", "XI", "XII"):
+                for suffix in ("", " (REAL)"):
+                    ws = workbook[f"KELAS {grade}{suffix}"]
+                    last_letter = openpyxl.utils.get_column_letter(ws.max_column)
+                    assert f"E1:{last_letter}1" in ws.merged_cells
+                    assert ws.cell(2, ws.max_column).value == "MAPEL TAMBAHAN"
+                    assert ws.cell(2, ws.max_column - 1).value == "INDONESIA"
+                    moved_letter = openpyxl.utils.get_column_letter(ws.max_column - 1)
+                    assert ws.column_dimensions[moved_letter].width == template[f"KELAS {grade}"].column_dimensions["E"].width
+                    header, scored, absent, empty = (ws.cell(row, ws.max_column) for row in range(2, 6))
+                    assert header.font.bold and header.alignment.horizontal == "center" and header.alignment.wrap_text
+                    assert header.border.left.style == "thin" and header.border.right.style == "thin"
+                    assert (scored.value, absent.value, empty.value) == (89, "TU", None)
+                    assert absent.fill.fgColor.rgb.endswith("FFF1F2")
+                    assert empty.fill.fgColor.rgb.endswith("CBD5E1")
+                    for cell in (scored, absent, empty):
+                        assert cell.alignment.horizontal == "center"
+                        assert [getattr(cell.border, edge).style for edge in ("left", "right", "top", "bottom")] == ["thin"] * 4
+        finally:
+            workbook.close()
+    finally:
+        template.close()
+
+
+def test_tu_only_uses_reference_layout_and_sums_only_stored_tu(db_conn: sqlite3.Connection) -> None:
+    session_id = _create_session(db_conn, "DAFTAR NILAI PAS GANJIL 2627")
+    commit_merge(db_conn, session_id, [
+        _make_file("X", "PJOK", [
+            ("20260001", "ANI", "X RPL", "TU", None),
+            ("20260002", "BUDI", "X RPL", "SCORED", Decimal("0")),
+        ]),
+        _make_file("X", "PENGAYAAN", [("20260001", "ANI", "X RPL", "TU", None)]),
+        _make_file("XII", "MATEMATIKA", [("20262001", "CITRA", "XII RPL", "TU", None)]),
+    ])
+    upsert_grade_rules_bulk(
+        db_conn, session_id, mode="REAL",
+        targets={grade: (None, None) for grade in ("X", "XI", "XII")},
+        zero_as_tu_by_grade={"X": True},
+    )
+
+    result = export_session_xlsx(db_conn, session_id, export_mode="TU_ONLY")
+    assert result.filename == "REKAP NILAI TU PAS GANJIL 2627.xlsx"
+    assert result.sheet_names == ["KELAS X", "KELAS XI", "KELAS XII"]
+    book = openpyxl.load_workbook(BytesIO(result.content))
+    try:
+        x = book["KELAS X"]
+        assert x.freeze_panes is None
+        assert x.sheet_view.zoomScale == 80
+        assert x["U2"].value == "Penjaskes" and x["V2"].value == "Sejarah" and x["W2"].value == "B. Mandarin"
+        assert x["X2"].value == "PENGAYAAN" and x["Y1"].value == "JUMLAH"
+        assert "E1:X1" in x.merged_cells and "Y1:Y2" in x.merged_cells
+        assert x["C3"].value == "ANI" and x["C4"].value is None and x.max_row == 4
+        assert x["U3"].value == x["X3"].value == 1
+        assert x["U3"].fill.fgColor.rgb.endswith("FFF1F2")
+        assert x["Y3"].value == "=SUM(E3:X3)"
+        assert x["U4"].value == "=SUM(U3:U3)"
+        xi = book["KELAS XI"]
+        assert xi["AO2"].value == "JUMLAH" and xi["E3"].value == 0 and xi.max_row == 3
+        xii = book["KELAS XII"]
+        assert xii["H3"].value == 1 and xii["AH3"].value == "=SUM(E3:AG3)"
+        assert xii["H4"].value == "=SUM(H3:H3)"
+    finally:
+        book.close()
+
+    one_grade = export_session_xlsx(db_conn, session_id, export_mode="TU_ONLY", grades=["XII"])
+    assert one_grade.sheet_names == ["KELAS XII"]
+
+
 def test_export_round_trip_with_real_sample_data(
     db_conn: sqlite3.Connection, sample_data_dir: Path
 ) -> None:

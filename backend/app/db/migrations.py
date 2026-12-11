@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.db.connection import open_db
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 MIGRATION_V1_SQL = """
 -- 1. Sesi / Event Ujian (mis. "PAS Ganjil 26/27")
@@ -238,6 +238,29 @@ CREATE TABLE IF NOT EXISTS attendance_workbooks (
 """
 
 
+MIGRATION_V7_SQL = """
+BEGIN IMMEDIATE;
+ALTER TABLE export_logs RENAME TO export_logs_previous;
+CREATE TABLE export_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  INTEGER NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+    export_mode TEXT NOT NULL CHECK (export_mode IN ('CONVERTED', 'REAL', 'BOTH', 'TU_ONLY')),
+    filename    TEXT NOT NULL,
+    saved_path  TEXT,
+    sheet_names TEXT NOT NULL,
+    bytes_size  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL
+);
+INSERT INTO export_logs (id, session_id, export_mode, filename, saved_path, sheet_names, bytes_size, created_at)
+    SELECT id, session_id, export_mode, filename, saved_path, sheet_names, bytes_size, created_at
+    FROM export_logs_previous;
+DROP TABLE export_logs_previous;
+CREATE INDEX idx_export_logs_session ON export_logs(session_id, created_at DESC, id DESC);
+PRAGMA user_version = 7;
+COMMIT;
+"""
+
+
 def get_schema_version(conn: sqlite3.Connection) -> int:
     """Return the current SQLite PRAGMA user_version."""
     row = conn.execute("PRAGMA user_version;").fetchone()
@@ -291,6 +314,10 @@ def run_migrations(conn: sqlite3.Connection) -> int:
         conn.execute("PRAGMA user_version = 6;")
         conn.commit()
         current = 6
+
+    if current < 7:
+        conn.executescript(MIGRATION_V7_SQL)
+        current = 7
 
     return current
 
